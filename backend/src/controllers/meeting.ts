@@ -10,13 +10,20 @@ export const createMeeting = async (
 ) => {
   try {
     const convertTimeToDate = (dateStr: string, timeStr: string): Date => {
-      const dateTime = `${dateStr}T${timeStr}:00Z`
-      const fullDate = new Date(dateTime)
-      if (isNaN(fullDate.getTime())) {
+      // Create the datetime string for Bangladesh timezone (UTC+6)
+      const dateTime = `${dateStr}T${timeStr}:00`
+      const localDate = new Date(dateTime)
+      
+      if (isNaN(localDate.getTime())) {
         throw new Error('Invalid date or time format')
       }
-      return fullDate
+      
+      // Subtract 6 hours to convert Bangladesh time to UTC
+      const utcDate = new Date(localDate.getTime() - (6 * 60 * 60 * 1000))
+      console.log(`Converting ${dateTime} (BD) to ${utcDate.toISOString()} (UTC)`)
+      return utcDate
     }
+    console.log('Request body:', req.body)
     const startTime = convertTimeToDate(req.body.date, req.body.start)
     const endTime = convertTimeToDate(req.body.date, req.body.end)
     await prisma.meeting.create({
@@ -90,32 +97,45 @@ export const deleteMeeting = async (req: Request, res: Response) => {
     if (!postId) {
       return res.status(400).json({ error: 'postId is required' })
     }
-
-    await prisma.post.update({
-      where: {
-        id: postId
-      },
-      data: {
-        booked: false
-      }
-    })
-
+    
     // Find the meeting using postId
     const meeting = await prisma.meeting.findFirst({
       where: { postId },
       select: { id: true }
     })
-
-
-
+    
+    
+    
     if (!meeting) {
       return res.status(404).json({ error: 'Meeting not found' })
     }
+    
+        await prisma.post.update({
+          where: {
+            id: postId
+          },
+          data: {
+            booked: false
+          }
+        })
 
     // Delete using the unique id
     await prisma.meeting.delete({
       where: { id: meeting.id }
     })
+
+    // Find the payment first, then update it
+    const payment = await prisma.payment.findFirst({
+      where: { postId },
+      select: { id: true }
+    })
+
+    if (payment) {
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: 'CANCELLED' }
+      })
+    }
 
     return res.status(200).json({ message: 'Meeting deleted successfully' })
   } catch (error) {
