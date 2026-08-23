@@ -99,7 +99,7 @@ export default function HomePage() {
       </div>
 
       {showFilters && (
-        <div className="mb-6 grid animate-fade-in gap-3 rounded-xl border bg-card p-4 shadow-soft sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mb-6 grid animate-fade-in gap-3 rounded-lg border bg-card p-4 shadow-soft sm:grid-cols-3 lg:grid-cols-4">
           <div className="space-y-1.5">
             <Label className="text-xs">Medium</Label>
             <Select value={medium} onValueChange={setMedium}>
@@ -180,9 +180,9 @@ export default function HomePage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-64" />
+            <Skeleton key={i} className="h-40" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -205,7 +205,7 @@ export default function HomePage() {
           }
         />
       ) : (
-        <div className="grid animate-fade-in gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid animate-fade-in gap-3">
           {filtered.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}

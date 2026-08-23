@@ -157,8 +157,8 @@ export default function ProfilePage() {
   return (
     <div className="container max-w-4xl py-8 md:py-10">
       {/* Cover + identity */}
-      <div className="overflow-hidden rounded-xl border bg-card shadow-soft">
-        <div className="relative h-40 bg-gradient-to-br from-primary to-indigo-500 md:h-52">
+      <div className="overflow-hidden rounded-lg border bg-card shadow-soft">
+        <div className="relative h-40 bg-primary md:h-52">
           {profile.coverImage && (
             // eslint-disable-next-line @next/next/no-img-element
             <img

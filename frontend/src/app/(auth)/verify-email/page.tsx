@@ -82,7 +82,7 @@ function VerifyEmailContent() {
                   .parentElement?.querySelectorAll('input')[i + 1] as HTMLInputElement | undefined;
                 if (digit && sibling) sibling.focus();
               }}
-              className="h-14 w-12 rounded-xl border bg-card text-center font-display text-2xl font-bold shadow-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-14 w-12 rounded-lg border bg-card text-center font-display text-2xl font-bold shadow-sm outline-none focus:ring-2 focus:ring-ring"
             />
           ))}
         </div>

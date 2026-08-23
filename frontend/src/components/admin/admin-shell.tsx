@@ -71,9 +71,9 @@ export function AdminShell({
   }
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-300">
+    <div className="flex h-full flex-col bg-[hsl(222,47%,9%)] text-slate-300">
       <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-500 text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-white">
           <GraduationCap className="h-5 w-5" />
         </span>
         {!collapsed && (

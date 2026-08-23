@@ -55,7 +55,7 @@ function RequestForm({ role }: { role: string }) {
       backHref={`/${role}/signin`}
     >
       {sent ? (
-        <div className="rounded-xl border bg-accent/50 p-5 text-sm leading-relaxed">
+        <div className="rounded-lg border bg-accent/50 p-5 text-sm leading-relaxed">
           <p className="font-medium">Check your inbox 📬</p>
           <p className="mt-1 text-muted-foreground">
             If an account exists for <span className="font-medium">{email}</span>,

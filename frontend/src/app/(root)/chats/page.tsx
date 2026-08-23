@@ -64,7 +64,7 @@ function MessageBubble({
           <img
             src={message.message as string}
             alt="Shared image"
-            className="max-w-[240px] rounded-xl"
+            className="max-w-[240px] rounded-lg"
           />
         ) : (
           <p className="whitespace-pre-line break-words">{message.message}</p>
@@ -157,7 +157,7 @@ export default function ChatsPage() {
 
   return (
     <div className="container py-8">
-      <div className="mx-auto flex h-[calc(100vh-11rem)] max-w-6xl overflow-hidden rounded-xl border bg-card shadow-soft">
+      <div className="mx-auto flex h-[calc(100vh-11rem)] max-w-6xl overflow-hidden rounded-lg border bg-card shadow-soft">
         {/* Conversation list */}
         <div
           className={cn(

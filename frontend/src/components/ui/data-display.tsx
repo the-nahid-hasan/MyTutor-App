@@ -62,7 +62,7 @@ const AvatarFallback = React.forwardRef<
   <AvatarPrimitive.Fallback
     ref={ref}
     className={cn(
-      'flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-indigo-500/80 text-xs font-semibold text-white',
+      'flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-primary to-sky-600 text-xs font-semibold text-white',
       className,
     )}
     {...props}
@@ -90,7 +90,7 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-16 text-center">
       {icon && (
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground [&_svg]:h-6 [&_svg]:w-6">
           {icon}
@@ -120,7 +120,7 @@ function StatCard({
   className?: string;
 }) {
   return (
-    <div className={cn('rounded-xl border bg-card p-5 shadow-soft', className)}>
+    <div className={cn('rounded-lg border bg-card p-5 shadow-soft', className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-muted-foreground">{label}</p>

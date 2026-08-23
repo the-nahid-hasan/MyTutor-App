@@ -8,7 +8,6 @@ import {
   BookOpen,
   CalendarDays,
   GraduationCap,
-  Home,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -24,7 +23,6 @@ import { Button } from '@/components/ui/button';
 import {
   Avatar,
   AvatarFallback,
-  AvatarImage,
 } from '@/components/ui/data-display';
 import {
   DropdownMenu,
@@ -38,11 +36,11 @@ import { cn, getProfileImage } from '@/lib/utils';
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn('flex items-center gap-2', className)}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-indigo-500 text-white shadow-soft">
-        <GraduationCap className="h-5 w-5" />
+    <Link href="/" className={cn('flex items-center gap-2.5', className)}>
+      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <GraduationCap className="h-[18px] w-[18px]" />
       </span>
-      <span className="font-display text-lg font-bold tracking-tight">
+      <span className="font-display text-[17px] font-bold tracking-tight">
         My<span className="text-primary">Tutor</span>
       </span>
     </Link>
@@ -58,17 +56,17 @@ function ThemeToggle() {
       aria-label="Toggle theme"
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
     >
-      <Sun className="h-[18px] w-[18px] dark:hidden" />
-      <Moon className="hidden h-[18px] w-[18px] dark:block" />
+      <Sun className="h-4 w-4 dark:hidden" />
+      <Moon className="hidden h-4 w-4 dark:block" />
     </Button>
   );
 }
 
 const appLinks = [
-  { href: '/home', label: 'Feed', icon: Home },
+  { href: '/home', label: 'Feed', icon: BookOpen },
   { href: '/tutors', label: 'Tutors', icon: GraduationCap },
   { href: '/meeting', label: 'Meetings', icon: CalendarDays },
-  { href: '/chats', label: 'Chats', icon: MessageSquare },
+  { href: '/chats', label: 'Messages', icon: MessageSquare },
 ];
 
 export function Navbar() {
@@ -79,27 +77,27 @@ export function Navbar() {
 
   async function handleLogout() {
     await logout();
-    toast.success('Signed out. See you soon!');
+    toast.success('Signed out.');
     router.push('/');
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg">
-      <div className="container flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-8">
+    <header className="sticky top-0 z-40 border-b bg-card">
+      <div className="container flex h-14 items-center justify-between gap-4">
+        <div className="flex items-center gap-6">
           <Logo />
           {user && (
-            <nav className="hidden items-center gap-1 md:flex">
-              {appLinks.map(({ href, label, icon: Icon }) => (
+            <nav className="hidden items-center gap-0.5 md:flex">
+              {appLinks.map(({ href, label }) => (
                 <Link
                   key={href}
                   href={href}
                   className={cn(
-                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
-                    pathname.startsWith(href) && 'bg-secondary text-foreground',
+                    'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
+                    pathname.startsWith(href) &&
+                      'bg-secondary text-foreground',
                   )}
                 >
-                  <Icon className="h-4 w-4" />
                   {label}
                 </Link>
               ))}
@@ -107,22 +105,22 @@ export function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <ThemeToggle />
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="rounded-full ring-primary focus:outline-none focus:ring-2 focus:ring-offset-2">
-                  <Avatar className="h-9 w-9 border">
+                <button className="rounded-md p-0.5 ring-primary focus:outline-none focus:ring-2 focus:ring-offset-1">
+                  <Avatar className="h-8 w-8 rounded-md">
                     {user.profileImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={getProfileImage(user.profileImage)}
                         alt={user.name}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full rounded-md object-cover"
                       />
                     ) : (
-                      <AvatarFallback name={user.name} />
+                      <AvatarFallback name={user.name} className="rounded-md" />
                     )}
                   </Avatar>
                 </button>
@@ -146,7 +144,7 @@ export function Navbar() {
                 </DropdownMenuItem>
                 {user.role === 'ADMIN' && (
                   <DropdownMenuItem onClick={() => router.push('/dashboard')}>
-                    <LayoutDashboard /> Admin dashboard
+                    <LayoutDashboard /> Admin console
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -157,10 +155,10 @@ export function Navbar() {
             </DropdownMenu>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
-              <Button variant="ghost" asChild>
+              <Button variant="outline" size="sm" asChild>
                 <Link href="/student/signin">Sign in</Link>
               </Button>
-              <Button asChild>
+              <Button size="sm" asChild>
                 <Link href="/student/signup">Get started</Link>
               </Button>
             </div>
@@ -180,14 +178,14 @@ export function Navbar() {
       </div>
 
       {user && mobileOpen && (
-        <nav className="border-t bg-background px-4 py-3 md:hidden">
+        <nav className="border-t bg-card px-4 py-2 md:hidden">
           {appLinks.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground',
+                'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground',
                 pathname.startsWith(href) && 'bg-secondary text-foreground',
               )}
             >
