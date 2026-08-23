@@ -124,7 +124,9 @@ export default function LandingPage() {
   useEffect(() => {
     api
       .get('/dashboard/public-stats')
-      .then(({ data }) => data?.data && setStats(data))
+      .then(({ data }) => {
+        if (data?.data) setStats(data.data);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -180,9 +182,15 @@ export default function LandingPage() {
             className="mt-16 grid w-full max-w-2xl grid-cols-3 divide-x divide-border rounded-xl border bg-card shadow-soft"
           >
             {[
-              { label: 'Active tutors', value: `${stats.qualifiedTutors.toLocaleString()}+` },
-              { label: 'Happy students', value: `${stats.happyStudents.toLocaleString()}+` },
-              { label: 'Success rate', value: `${stats.successRate}%` },
+              {
+                label: 'Active tutors',
+                value: `${(stats.qualifiedTutors ?? 0).toLocaleString()}+`,
+              },
+              {
+                label: 'Happy students',
+                value: `${(stats.happyStudents ?? 0).toLocaleString()}+`,
+              },
+              { label: 'Success rate', value: `${stats.successRate ?? 98}%` },
             ].map((item) => (
               <div key={item.label} className="px-4 py-6">
                 <p className="font-display text-2xl font-bold md:text-3xl">{item.value}</p>

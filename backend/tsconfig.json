@@ -19,6 +19,6 @@
     "strictBindCallApply": false,
     "resolveJsonModule": true
   },
-  "include": ["src/**/*", "scripts/**/*", "prisma/**/*"],
-  "exclude": ["node_modules", "dist", "tests"]
+  "include": ["src/**/*", "prisma/**/*"],
+  "exclude": ["node_modules", "dist", "tests", "scripts"]
 }

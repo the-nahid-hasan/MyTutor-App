@@ -1,4 +1,4 @@
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { WinstonModule } from 'nest-winston';
@@ -94,10 +94,12 @@ async function bootstrap() {
   const port = parseInt(process.env.PORT || '3001', 10);
   await app.listen(port, '0.0.0.0');
 
-  const logger = app.get(Logger);
-  logger.log(`🚀 MyTutor Backend (NestJS) running on port ${port}`);
-  logger.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-  logger.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
+  // eslint-disable-next-line no-console
+  console.log(`🚀 MyTutor Backend (NestJS) running on port ${port}`);
+  // eslint-disable-next-line no-console
+  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+  // eslint-disable-next-line no-console
+  console.log(`🌐 CORS origins: ${allowedOrigins.join(', ')}`);
 }
 
 bootstrap();

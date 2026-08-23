@@ -58,6 +58,7 @@
     "@types/node": "^24.0.13",
     "@types/nodemailer": "^6.4.17",
     "@types/passport-jwt": "^4.0.1",
+    "embedded-postgres": "^18.4.0-beta.17",
     "prisma": "^6.8.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
@@ -66,6 +67,7 @@
   "allowScripts": {
     "@prisma/client@6.19.3": true,
     "@prisma/engines@6.19.3": true,
-    "prisma@6.19.3": true
+    "prisma@6.19.3": true,
+    "@embedded-postgres/windows-x64@18.4.0-beta.17": true
   }
 }
