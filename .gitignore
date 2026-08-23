@@ -156,5 +156,6 @@ playwright/.cache/
 # Package manager lock files (uncomment if you want to ignore them)
 # package-lock.json
 # yarn.lock
-# pnpm-lock.yamlbackend/pgdata/
+# pnpm-lock.yaml
+backend/pgdata/
 backend/logs/
