@@ -82,7 +82,7 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-card">
+    <header className="sticky top-0 z-40 border-b bg-card/80 backdrop-blur-md supports-[backdrop-filter]:bg-card/70">
       <div className="container flex h-14 items-center justify-between gap-4">
         <div className="flex items-center gap-6">
           <Logo />

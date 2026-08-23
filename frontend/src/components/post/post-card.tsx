@@ -17,7 +17,7 @@ import { cn, formatDate, getProfileImage, timeAgo } from '@/lib/utils';
 export function PostCard({ post }: { post: Post }) {
   return (
     <Link href={`/post/${post.id}`} className="group block">
-      <div className="rounded-lg border bg-card p-4 shadow-soft transition-all hover:border-primary/40 hover:shadow-lifted">
+      <div className="rounded-lg border bg-card p-4 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lifted active:translate-y-0">
         {/* Title row */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">

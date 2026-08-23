@@ -110,6 +110,31 @@ const testimonials = [
   },
 ];
 
+/** Smooth count-up for stat numbers. */
+function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
+  const [display, setDisplay] = useState(0);
+  useEffect(() => {
+    if (value <= 0) return;
+    const duration = 900;
+    const start = performance.now();
+    let frame: number;
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(eased * value));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <span>
+      {display.toLocaleString()}
+      {suffix}
+    </span>
+  );
+}
+
 export default function LandingPage() {
   const [stats, setStats] = useState<PublicStats>({
     qualifiedTutors: 0,
@@ -209,12 +234,14 @@ export default function LandingPage() {
       <section className="border-b bg-primary text-primary-foreground">
         <div className="container grid grid-cols-3 divide-x divide-white/15">
           {[
-            { label: 'Active tutors', value: `${(stats.qualifiedTutors ?? 0).toLocaleString()}+` },
-            { label: 'Happy students', value: `${(stats.happyStudents ?? 0).toLocaleString()}+` },
-            { label: 'Success rate', value: `${stats.successRate ?? 98}%` },
+            { label: 'Active tutors', value: `${(stats.qualifiedTutors ?? 0).toLocaleString()}+`, num: stats.qualifiedTutors ?? 0, suffix: '+' },
+            { label: 'Happy students', value: '', num: stats.happyStudents ?? 0, suffix: '+' },
+            { label: 'Success rate', value: '', num: stats.successRate ?? 98, suffix: '%' },
           ].map((item) => (
             <div key={item.label} className="px-4 py-7 text-center">
-              <p className="font-display text-2xl font-bold md:text-3xl">{item.value}</p>
+              <p className="font-display text-2xl font-bold md:text-3xl">
+                <CountUp value={item.num} suffix={item.suffix} />
+              </p>
               <p className="mt-1 text-[13px] text-white/80">{item.label}</p>
             </div>
           ))}

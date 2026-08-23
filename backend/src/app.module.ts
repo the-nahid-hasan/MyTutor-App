@@ -43,7 +43,9 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     }),
     ScheduleModule.forRoot(),
     ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'uploads'),
+      // multer writes to `<cwd>/uploads`; resolve relative to the project root
+      // so it works both from `nest start --watch` and `node dist/src/main`
+      rootPath: join(process.cwd(), 'uploads'),
       serveRoot: '/uploads',
       serveStaticOptions: { index: false },
     }),

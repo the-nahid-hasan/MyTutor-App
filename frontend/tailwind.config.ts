@@ -81,11 +81,16 @@ const config: Config = {
           from: { transform: 'translateX(0)' },
           to: { transform: 'translateX(-50%)' },
         },
+        shimmer: {
+          from: { transform: 'translateX(-100%)' },
+          to: { transform: 'translateX(100%)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.35s ease-out both',
         'scale-in': 'scale-in 0.18s ease-out both',
         marquee: 'marquee 30s linear infinite',
+        shimmer: 'shimmer 1.6s infinite',
       },
     },
   },
