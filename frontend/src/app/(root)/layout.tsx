@@ -1,21 +1,18 @@
-'use client'
-import { FooterPage } from '@/components/FooterPage'
-import Nav from '@/components/Nav'
-import { RouteGuard } from '@/components/guards/RouteGuard'
+'use client';
 
-export default function HomeLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+import type { ReactNode } from 'react';
+import { AuthGuard } from '@/components/guards/auth-guard';
+import { Navbar } from '@/components/layout/navbar';
+import { Footer } from '@/components/layout/footer';
+
+export default function RootGroupLayout({ children }: { children: ReactNode }) {
   return (
-    <>
-      {/* Temporarily disabled route guard for testing */}
-      <RouteGuard requireAuth={true} requireActiveAccount={true}>
-        <Nav />
-        {children}
-        <FooterPage />
-      </RouteGuard>
-    </>
-  )
+    <AuthGuard requireActive>
+      <div className="flex min-h-screen flex-col">
+        <Navbar />
+        <main className="flex-1">{children}</main>
+        <Footer />
+      </div>
+    </AuthGuard>
+  );
 }
