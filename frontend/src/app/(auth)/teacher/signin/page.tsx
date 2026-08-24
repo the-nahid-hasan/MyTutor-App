@@ -1,27 +1,16 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
-import { useTheme } from 'next-themes'
-import LoginForm from '@/components/auth/LoginForm'
-import Navbar from '@/components/Navbar'
-import { FooterPage } from '@/components/FooterPage'
-export default function TeacherLoginPage() {
-  const { setTheme } = useTheme()
+import { AuthShell } from '@/components/auth/auth-shell';
+import { LoginForm } from '@/components/auth/login-form';
 
-  // Set light theme on component mount
-  useEffect(() => {
-    setTheme('light')
-  }, [setTheme])
-
+export default function TeacherSignInPage() {
   return (
-    <>
-      <Navbar />
-      <LoginForm 
-        role="TEACHER"
-        title="Sign In"
-        subtitle="Welcome Back Teacher!"
-      />
-      <FooterPage />
-    </>
-  )
+    <AuthShell
+      title="Welcome back, tutor"
+      subtitle="Sign in to see requests, chats and your schedule."
+      backHref="/"
+    >
+      <LoginForm role="TEACHER" />
+    </AuthShell>
+  );
 }

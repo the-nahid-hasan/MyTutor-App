@@ -1,439 +1,190 @@
-'use client'
-import { useEffect, useState } from 'react'
-import Image from 'next/image'
-import { useRouter } from 'next/navigation'
-import { api } from '@/_lib/api'
-import { showToast } from '@/utils/toastService'
-import {getProfileImageUrl} from '@/utils/getProfileImage'
-import { getUserData } from '@/utils/cookiesUserData'
-import LoadingState from '@/components/loading/LoadingState'
+'use client';
 
-interface Tutor {
-  id: number
-  name: string
-  skills: string
-  profileImage: string
-  role: string
-  totalRating: string
-  averageRating: number
-}
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { GraduationCap, MessageSquarePlus, Search, Star, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/form-controls';
+import {
+  Avatar,
+  AvatarFallback,
+  Badge,
+  EmptyState,
+  Skeleton,
+} from '@/components/ui/data-display';
+import { Card, CardContent } from '@/components/ui/card';
+import { api, getErrorMessage } from '@/lib/api';
+import { useAuth } from '@/context/auth-provider';
+import type { Tutor } from '@/lib/types';
+import { getProfileImage } from '@/lib/utils';
 
-interface ApiResponse {
-  tutors: Tutor[]
-}
+export default function TutorsPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [tutors, setTutors] = useState<Tutor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [minRating, setMinRating] = useState(0);
+  const [connecting, setConnecting] = useState<string | null>(null);
 
-export default function TutorsPage () {
-  const [tutors, setTutors] = useState<Tutor[]>([])
-  const [filteredTutors, setfilteredTutors] = useState<Tutor[]>([])
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedSkill, setSelectedSkill] = useState('')
-  const [minRating, setMinRating] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const router = useRouter()
-
-  // Extract unique skills from tutors
-  const allSkills = Array.from(
-    new Set(
-      tutors.flatMap(tutor =>
-        tutor.skills
-          ? tutor.skills.split('#').filter(skill => skill.trim() !== '')
-          : []
-      )
-    )
-  )
-  // Get logged in user id from cookies
   useEffect(() => {
-        const userData = getUserData()
-        setCurrentUserId(userData?.id || null)
-  }, [])
+    api
+      .get('/profile/allTutors')
+      .then(({ data }) => setTutors(data.tutors ?? []))
+      .catch((error) => toast.error(getErrorMessage(error, 'Could not load tutors')))
+      .finally(() => setLoading(false));
+  }, []);
 
-  // Fetch tutors
-  useEffect(() => {
-    console.log('Fetching tutors...')
-    const fetchTutors = async () => {
-      setIsLoading(true)
-      try {
-        const response = await api.get<ApiResponse>('/profile/allTutors')
-        console.log(response.data)
-
-        if (response.data && Array.isArray(response.data.tutors)) {
-          setTutors(response.data.tutors)
-          setfilteredTutors(response.data.tutors)
-        }
-      } catch (error) {
-        console.error('Error fetching tutors:', error)
-        showToast('error', 'Failed to load tutors')
-      } finally {
-        setIsLoading(false)
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tutors.filter((tutor) => {
+      if (q && !`${tutor.name} ${tutor.skills ?? ''}`.toLowerCase().includes(q)) {
+        return false;
       }
-    }
-    fetchTutors()
-  }, [])
+      if (tutor.averageRating < minRating) return false;
+      return true;
+    });
+  }, [tutors, search, minRating]);
 
-  // Apply filters when any filter changes
-  useEffect(() => {
-    let result = [...tutors]
-
-    // Filter by search term
-    if (searchTerm) {
-      result = result.filter(tutor =>
-        tutor.name.toLowerCase().includes(searchTerm.toLowerCase())
-      )
-    }
-
-    // Filter by skill
-    if (selectedSkill) {
-      result = result.filter(
-        tutor =>
-          tutor.skills &&
-          tutor.skills
-            .split('#')
-            .some(skill =>
-              skill.toLowerCase().includes(selectedSkill.toLowerCase())
-            )
-      )
-    }
-
-    // Filter by rating
-    if (minRating > 0) {
-      result = result.filter(tutor => (tutor.averageRating || 0) >= minRating)
-    }
-
-    setfilteredTutors(result)
-  }, [searchTerm, selectedSkill, minRating, tutors])
-
-  const handleChat = async (contactUserId: number) => {
+  async function connect(tutorId: string) {
+    setConnecting(tutorId);
     try {
-      const res = await api.post<{ message: string }>(
-        `/chat/users/connect/${contactUserId}`
-      )
-      if (res.status === 202) {
-        router.push('/chats')
-      } else if (res.data.message && res.status === 200) {
-        router.push('/chats')
-      } else {
-        showToast('error', res.data.message || 'Failed to start chat')
-      }
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error
-          ? (error as { response?: { data?: { message?: string } } }).response
-              ?.data?.message || error.message
-          : 'Error connecting chat!'
-      showToast('error', errorMessage)
-      console.error('Error connecting chat:', error)
+      await api.post(`/chat/users/connect/${tutorId}`);
+      toast.success('Connected! Opening chats…');
+      router.push('/chats');
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Could not start conversation'));
+    } finally {
+      setConnecting(null);
     }
-  }
-
-  const resetFilters = () => {
-    setSearchTerm('')
-    setSelectedSkill('')
-    setMinRating(0)
   }
 
   return (
-    <div className='min-h-screen bg-gray-50 dark:bg-gray-900'>
-      <div className='container pt-4 mx-auto px-4 max-w-7xl min-h-screen'>
-        {/* Filter Section */}
-        <div className='bg-white dark:bg-gray-800 rounded-2xl shadow-lg px-8 py-4 mb-4 transform transition-all duration-300 hover:shadow-xl border-t-4 border-blue-500 dark:border-blue-400 dark:shadow-2xl'>
-          <h3 className='text-xl font-semibold text-gray-800 dark:text-gray-100 mb-6 flex items-center'>
-            <span className='w-8 h-8 bg-blue-100 dark:bg-blue-800/50 rounded-lg flex items-center justify-center mr-3'>
-              <svg
-                className='w-5 h-5 text-blue-500 dark:text-blue-400'
-                fill='none'
-                stroke='currentColor'
-                viewBox='0 0 24 24'
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  strokeWidth='2'
-                  d='M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z'
-                />
-              </svg>
-            </span>
-            Filter Tutors
-          </h3>
-          <div className='grid grid-cols-1 md:grid-cols-4 gap-6'>
-            {/* Search by name */}
-            <div className='relative'>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                Search by Name
-              </label>
-              <div className='relative'>
-                <input
-                  type='text'
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  placeholder='Search tutors...'
-                  className='w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 shadow-sm hover:shadow-md'
-                />
-                <svg
-                  className='w-5 h-5 text-gray-400 dark:text-gray-500 absolute right-3 top-1/2 transform -translate-y-1/2'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'
-                  />
-                </svg>
-              </div>
-            </div>
+    <div className="container py-8 md:py-10">
+      <div className="mb-8">
+        <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
+          Find your tutor
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Browse verified tutors by name, skills and ratings, then start a chat.
+        </p>
+      </div>
 
-            {/* Filter by skill */}
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                Filter by Skill
-              </label>
-              <select
-                value={selectedSkill}
-                onChange={e => setSelectedSkill(e.target.value)}
-                className='w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 shadow-sm hover:shadow-md appearance-none'
-              >
-                <option value=''>All Skills</option>
-                {allSkills.length > 0 &&
-                  allSkills.map((skill, index) => (
-                    <option key={index} value={skill}>
-                      {skill}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            {/* Filter by rating */}
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                Minimum Rating
-              </label>
-              <select
-                value={minRating}
-                onChange={e => setMinRating(Number(e.target.value))}
-                className='w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 shadow-sm hover:shadow-md appearance-none'
-              >
-                <option value={0}>Any Rating</option>
-                <option value={1}>⭐ and above</option>
-                <option value={2}>⭐⭐ and above</option>
-                <option value={3}>⭐⭐⭐ and above</option>
-                <option value={4}>⭐⭐⭐⭐ and above</option>
-                <option value={5}>⭐⭐⭐⭐⭐</option>
-              </select>
-            </div>
-
-            {/* Reset button */}
-            <div className='flex items-end'>
-              <button
-                onClick={resetFilters}
-                className='w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 shadow-sm hover:shadow-md flex items-center justify-center gap-2'
-              >
-                <svg
-                  className='w-5 h-5'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    d='M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'
-                  />
-                </svg>
-                Reset Filters
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Results count */}
-        <div className='flex justify-between items-center mb-2'>
-          <div className='flex items-center'>
-            <div className='w-1 h-8 bg-blue-500 dark:bg-blue-600 rounded-r mr-3'></div>
-            <p className='text-gray-600 dark:text-gray-300 font-medium'>
-              Showing{' '}
-              <span className='font-bold text-blue-600 dark:text-blue-400'>
-                {filteredTutors.length}
-              </span>{' '}
-              of <span className='font-bold'>{tutors.length}</span> tutors
-            </p>
-          </div>
-        </div>
-
-        {/* Loading state */}
-        {isLoading ? (
-          <LoadingState
-            title="Finding Your Tutors"
-            message="We're matching you with the perfect tutors for your needs..."
-            size="large"
+      <div className="mb-6 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search by name or skill…"
+            className="pl-9"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
-        ) : filteredTutors.length === 0 ? (
-          <div className='bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-12 text-center transform transition-all duration-300 hover:shadow-xl border border-gray-100 dark:border-gray-700'>
-            <div className='relative w-24 h-24 mx-auto mb-6'>
-              <div className='absolute inset-0 bg-amber-500/10 dark:bg-amber-500/20 rounded-full blur-lg'></div>
-              <div className='relative w-24 h-24 bg-amber-100 dark:bg-amber-900/50 rounded-full flex items-center justify-center'>
-                <svg
-                  className='w-12 h-12 text-amber-500 dark:text-amber-400'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    d='M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z'
-                  />
-                </svg>
-              </div>
-            </div>
-            <h3 className='text-2xl font-bold text-gray-800 dark:text-gray-200 mb-3'>
-              No Matching Tutors
-            </h3>
-            <p className='text-gray-600 dark:text-gray-400 text-lg mb-6 max-w-md mx-auto'>
-              We couldn&apos;t find any tutors that match your current filters.
-              Try adjusting your search criteria.
-            </p>
-            <button
-              onClick={resetFilters}
-              className='px-8 py-3 bg-blue-500 text-white rounded-xl hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5'
+        </div>
+        <div className="flex gap-1.5">
+          {[0, 3, 4, 4.5].map((rating) => (
+            <Button
+              key={rating}
+              size="sm"
+              variant={minRating === rating ? 'secondary' : 'outline'}
+              className="h-10"
+              onClick={() => setMinRating(rating)}
             >
-              Clear All Filters
-            </button>
-          </div>
-        ) : (
-          <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8'>
-            {filteredTutors.length > 0 &&
-              filteredTutors.map(tutor => (
-                <div
-                  key={tutor.id}
-                  className='bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl shadow-lg overflow-hidden transform transition-all duration-300 hover:shadow-2xl hover:translate-y-[-5px] border border-gray-200 dark:border-gray-700'
-                >
-                  <div className='flex flex-col items-center p-6 relative'>
-                    <div className='relative mb-4'>
-                      <div className='absolute -top-2 -left-2 w-32 h-32 bg-blue-100 dark:bg-blue-800/20 rounded-full opacity-50 blur-md'></div>
-                      <div className='relative w-24 h-24 rounded-full overflow-hidden ring-[3px] ring-white dark:ring-gray-700 shadow-xl'>
-                        <Image
-                          className='w-full h-full object-cover'
-                          src={
-                            getProfileImageUrl(tutor.profileImage)
-                          }
-                          alt={`${tutor.name} profile`}
-                          width={96}
-                          height={96}
-                          priority
-                        />
-                      </div>
-                    </div>
+              {rating === 0 ? (
+                'Any'
+              ) : (
+                <>
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  {rating}+
+                </>
+              )}
+            </Button>
+          ))}
+        </div>
+      </div>
 
-                    <h5
-                      className='mb-1 text-xl font-bold text-gray-900 dark:text-gray-100 cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200 text-center'
-                      onClick={() => router.push(`/profile/${tutor.id}`)}
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-44" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<GraduationCap />}
+          title="No tutors found"
+          description="Try a different name, skill or lower the rating filter."
+        />
+      ) : (
+        <div className="grid animate-fade-in gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((tutor) => (
+            <Card key={tutor.id} className="transition-shadow hover:shadow-lifted">
+              <CardContent className="p-5">
+                <div className="flex items-start gap-4">
+                  <Link href={`/profile/${tutor.id}`}>
+                    <Avatar className="h-14 w-14 border">
+                      {tutor.profileImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={getProfileImage(tutor.profileImage)}
+                          alt={tutor.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <AvatarFallback name={tutor.name} />
+                      )}
+                    </Avatar>
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/profile/${tutor.id}`}
+                      className="font-semibold hover:text-primary"
                     >
                       {tutor.name}
-                    </h5>
-
-                    <div className='flex items-center gap-1 px-3 py-1 rounded-full mb-3'>
-                      <span className='text-amber-500 text-lg'>★</span>
-                      <span className='text-sm font-medium text-gray-700 dark:text-gray-300'>
-                        {tutor.averageRating
+                    </Link>
+                    <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                        {tutor.averageRating > 0
                           ? tutor.averageRating.toFixed(1)
-                          : '0.0'}
+                          : 'New'}
                       </span>
-                    </div>
-
-                    {/* Skills */}
-                    <div className='flex flex-wrap gap-1.5 justify-center mt-1 mb-4 px-2'>
-                      {tutor.skills &&
-                        tutor.skills.length > 0 &&
-                        tutor.skills
-                          .split('#')
-                          .filter(skill => skill.trim() !== '')
-                          .slice(0, 3)
-                          .map((skill, index) => (
-                            <span
-                              key={index}
-                              className='text-xs font-medium bg-blue-50 dark:bg-blue-800/40 text-blue-600 dark:text-blue-300 px-2 py-0.5 rounded-lg'
-                            >
-                              {skill}
-                            </span>
-                          ))}
-                      {tutor.skills &&
-                        tutor.skills
-                          .split('#')
-                          .filter(skill => skill.trim() !== '').length > 3 && (
-                          <span className='text-xs font-medium bg-amber-50 dark:bg-amber-800/40 text-amber-600 dark:text-amber-300 px-2 py-0.5 rounded-lg'>
-                            +
-                            {tutor.skills
-                              .split('#')
-                              .filter(skill => skill.trim() !== '').length - 3}
-                          </span>
-                        )}
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className='w-full mt-3 grid grid-cols-2 gap-3'>
-                      <button
-                        onClick={() => router.push(`/profile/${tutor.id}`)}
-                        className='px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 flex items-center justify-center gap-1'
-                      >
-                        <svg
-                          className='w-4 h-4'
-                          fill='none'
-                          stroke='currentColor'
-                          viewBox='0 0 24 24'
-                        >
-                          <path
-                            strokeLinecap='round'
-                            strokeLinejoin='round'
-                            strokeWidth='2'
-                            d='M15 12a3 3 0 11-6 0 3 3 0 016 0z'
-                          />
-                          <path
-                            strokeLinecap='round'
-                            strokeLinejoin='round'
-                            strokeWidth='2'
-                            d='M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'
-                          />
-                        </svg>
-                        Profile
-                      </button>
-                      {currentUserId !== tutor.id ? (
-                        <button
-                          onClick={() => handleChat(tutor.id)}
-                          className='px-3 py-2 text-sm font-medium text-white bg-blue-600 dark:bg-blue-700 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-all duration-200 flex items-center justify-center gap-1'
-                        >
-                          <svg
-                            className='w-4 h-4'
-                            fill='none'
-                            stroke='currentColor'
-                            viewBox='0 0 24 24'
-                          >
-                            <path
-                              strokeLinecap='round'
-                              strokeLinejoin='round'
-                              strokeWidth='2'
-                              d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'
-                            />
-                          </svg>
-                          Message
-                        </button>
-                      ) : (
-                        <div className='px-3 py-2 text-xs font-medium text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 rounded-lg flex items-center justify-center'>
-                          <span className='w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse'></span>
-                          Your Profile
-                        </div>
-                      )}
+                      <span className="flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" />
+                        {tutor.totalRatings} review{tutor.totalRatings === 1 ? '' : 's'}
+                      </span>
                     </div>
                   </div>
                 </div>
-              ))}
-          </div>
-        )}
-      </div>
+
+                {tutor.skills && (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {tutor.skills
+                      .split('#')
+                      .filter(Boolean)
+                      .slice(0, 4)
+                      .map((skill) => (
+                        <Badge key={skill} variant="accent">{skill}</Badge>
+                      ))}
+                  </div>
+                )}
+
+                {tutor.id !== user?.id && (
+                  <Button
+                    className="mt-4 w-full"
+                    variant="outline"
+                    loading={connecting === tutor.id}
+                    onClick={() => connect(tutor.id)}
+                  >
+                    <MessageSquarePlus className="h-4 w-4" /> Chat with tutor
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
-  )
+  );
 }

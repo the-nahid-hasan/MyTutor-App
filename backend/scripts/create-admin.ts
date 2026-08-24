@@ -1,3 +1,4 @@
+import { config } from 'dotenv'; config();
 import { PrismaClient } from '@prisma/client'
 import { hashSync } from 'bcrypt'
 import readline from 'readline'
