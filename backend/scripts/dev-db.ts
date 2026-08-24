@@ -7,7 +7,8 @@
 import { config } from 'dotenv';
 config();
 import EmbeddedPostgres from 'embedded-postgres';
-import { mkdirSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
+import { join } from 'path';
 
 const PORT = parseInt(process.env.PG_PORT || '5432', 10);
 const USER = process.env.PG_USER || 'postgres';
@@ -33,8 +34,12 @@ async function main() {
     }
   });
 
-  // Fresh data dir → initialise then create the app database
-  await pg.initialise();
+  // `initialise()` runs initdb, which refuses to touch a non-empty data dir —
+  // so only run it the first time. PG_VERSION is written by initdb itself, so
+  // its presence is the cluster's own marker that it has already been created.
+  if (!existsSync(join(DATA_DIR, 'PG_VERSION'))) {
+    await pg.initialise();
+  }
   await pg.start();
   try {
     await pg.createDatabase(DATABASE);

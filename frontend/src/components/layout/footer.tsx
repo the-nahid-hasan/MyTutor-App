@@ -6,9 +6,10 @@ const columns = [
   {
     title: 'Platform',
     links: [
+      { label: 'Overview', href: '/overview' },
       { label: 'Tuition feed', href: '/home' },
       { label: 'Find tutors', href: '/tutors' },
-      { label: 'Post a tuition', href: '/create-post' },
+      { label: 'Saved tuitions', href: '/saved' },
       { label: 'Messages', href: '/chats' },
     ],
   },
@@ -18,6 +19,7 @@ const columns = [
       { label: 'Student sign in', href: '/student/signin' },
       { label: 'Tutor sign in', href: '/teacher/signin' },
       { label: 'Create account', href: '/student/signup' },
+      { label: 'Post a tuition', href: '/create-post' },
       { label: 'Payment history', href: '/payment-history' },
     ],
   },

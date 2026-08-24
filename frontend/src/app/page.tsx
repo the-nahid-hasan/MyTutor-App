@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -23,6 +24,7 @@ import {
   CardContent,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/data-display';
+import { Input } from '@/components/ui/form-controls';
 import { api } from '@/lib/api';
 import { SUBJECTS } from '@/lib/utils';
 
@@ -136,6 +138,8 @@ function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
 }
 
 export default function LandingPage() {
+  const router = useRouter();
+  const [query, setQuery] = useState('');
   const [stats, setStats] = useState<PublicStats>({
     qualifiedTutors: 0,
     happyStudents: 0,
@@ -176,6 +180,28 @@ export default function LandingPage() {
               what you need, evaluate verified tutors, hold classes online and
               settle payments with a full record.
             </p>
+
+            <form
+              className="mt-7 flex max-w-lg gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const q = query.trim();
+                router.push(q ? `/home?q=${encodeURIComponent(q)}` : '/home');
+              }}
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label="Search tuitions"
+                  placeholder="Search by subject, class or area…"
+                  className="pl-9"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              <Button type="submit">Search</Button>
+            </form>
+
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button size="lg" asChild>
                 <Link href="/student/signup">
@@ -209,13 +235,14 @@ export default function LandingPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 pt-4 sm:grid-cols-3">
                   {SUBJECTS.slice(0, 9).map((subject) => (
-                    <span
+                    <Link
                       key={subject}
-                      className="flex items-center justify-between rounded-md border bg-background px-3 py-2 text-[13px] font-medium"
+                      href={`/home?subject=${encodeURIComponent(subject)}`}
+                      className="group flex items-center justify-between rounded-md border bg-background px-3 py-2 text-[13px] font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
                     >
                       {subject}
-                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    </span>
+                      <ArrowRight className="h-3 w-3 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                    </Link>
                   ))}
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t pt-4 text-[13px] text-muted-foreground">

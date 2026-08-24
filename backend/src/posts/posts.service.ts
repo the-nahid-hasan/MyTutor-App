@@ -38,6 +38,20 @@ export class PostsService {
     return { posts, message: 'Get user post success!' };
   }
 
+  /**
+   * Every tuition a tutor has applied to, including ones already booked —
+   * `getPosts` only returns open posts, so applications cannot be derived
+   * from the feed alone.
+   */
+  async getMyTutorRequests(userId: string) {
+    const requests = await this.prisma.tutorRequest.findMany({
+      where: { userId },
+      include: { Post: { include: { User: true, TutorRequest: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { requests };
+  }
+
   async createPost(dto: CreatePostDto, user: SafeUser) {
     if (user.role === 'TEACHER') {
       throw new ForbiddenError('Only student can create post!', ErrorCode.FORBIDDEN);

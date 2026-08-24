@@ -46,6 +46,8 @@ export interface TutorRequest {
   comment?: string | null;
   createdAt: string;
   User: User;
+  /** Present on `/posts/my-requests` (a tutor's own applications). */
+  Post?: Post;
 }
 
 export interface Meeting {

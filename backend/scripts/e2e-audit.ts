@@ -158,6 +158,16 @@ async function main() {
   r = await req(student, 'GET', `/api/posts/my-post/${r2id(student)}`);
   check('my-post listing', r.status === 200 && (r.json?.posts ?? []).some((p: any) => p.id === myPost.id), `got ${r.status}`);
 
+  r = await req(teacher2, 'GET', '/api/posts/my-requests');
+  const myRequest = (r.json?.requests ?? []).find((x: any) => x.postId === myPost.id);
+  check(
+    'my-requests lists the tutor application with its post',
+    r.status === 200 && Boolean(myRequest?.Post?.subject),
+    `got ${r.status} ${r.text.slice(0, 120)}`,
+  );
+  r = await req(student, 'GET', '/api/posts/my-requests');
+  check('my-requests is tutor-only', r.status === 403, `got ${r.status}`);
+
   console.log('\n— Profile —');
   r = await req(teacher2, 'POST', '/api/profile/update-profile', {
     bio: 'Audited bio.', skills: ['Science', 'ICT'], education: ['BSc, DU'], location: 'Dhaka',
@@ -225,6 +235,19 @@ async function main() {
   r = await req(student, 'GET', `/api/meeting/get/${r2id(student)}/STUDENT`);
   const meeting = (Array.isArray(r.json) ? r.json : []).find((m: any) => m.title === 'Audit Session');
   check('meetings listed', Boolean(meeting), `got ${r.status}`);
+  check(
+    'meeting includes counterpart and post',
+    Boolean(meeting?.Teacher?.name) && Boolean(meeting?.Post?.subject),
+    `Teacher=${meeting?.Teacher?.name ?? '—'} Post=${meeting?.Post?.subject ?? '—'}`,
+  );
+  // 23:00 Bangladesh time is 17:00Z. Asserting the exact instant catches the
+  // double-conversion that used to shift every booking by six hours on a
+  // server whose own clock is already set to UTC+6.
+  check(
+    'meeting start stored as the intended UTC instant',
+    new Date(meeting?.start).toISOString() === `${today}T17:00:00.000Z`,
+    `stored ${meeting?.start} expected ${today}T17:00:00.000Z`,
+  );
   r = await req(student, 'PUT', `/api/meeting/${meeting.id}`, {
     title: 'Audit Session v2', start: new Date(`${today}T23:00:00`).toISOString(),
     end: new Date(`${today}T23:59:00`).toISOString(), link: meeting.link, date: today,

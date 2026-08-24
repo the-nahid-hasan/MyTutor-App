@@ -36,7 +36,7 @@ export function AuthGuard({
     if (loading) return;
 
     if (publicOnly && user) {
-      router.replace(user.role === 'ADMIN' ? '/dashboard' : '/home');
+      router.replace(user.role === 'ADMIN' ? '/dashboard' : '/overview');
       return;
     }
     if (!requireAuth && !roles) return;

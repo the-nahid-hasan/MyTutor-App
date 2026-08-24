@@ -4,19 +4,29 @@ import { BadRequestError, NotFoundError } from '../common/exceptions/base.except
 import { ErrorCode } from '../common/exceptions/error-codes.enum';
 import { CreateMeetingDto, UpdateMeetingDto } from '../posts/dto/post.dto';
 
+/** The timezone every session time in this app is quoted in. */
+const BD_OFFSET = '+06:00';
+
 @Injectable()
 export class MeetingService {
   private readonly logger = new Logger(MeetingService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // Meeting times arrive in Bangladesh local time (UTC+6) and are stored as UTC
+  // Meeting times arrive as Bangladesh wall-clock (UTC+6) from <input type="date">
+  // and <input type="time">, and are stored as UTC instants.
+  //
+  // The offset has to be part of the string: `new Date('...T20:00:00')` with no
+  // offset is parsed in the *server's* timezone, so subtracting six hours by hand
+  // afterwards double-converts on any machine that is already set to UTC+6 —
+  // which is what made a session booked for 20:00 turn up as 14:00 in the UI,
+  // while a reschedule (which posts a full ISO string) kept the right time.
   private convertBdTimeToUtc(dateStr: string, timeStr: string): Date {
-    const localDate = new Date(`${dateStr}T${timeStr}:00`);
-    if (isNaN(localDate.getTime())) {
+    const instant = new Date(`${dateStr}T${timeStr}:00${BD_OFFSET}`);
+    if (isNaN(instant.getTime())) {
       throw new BadRequestError('Invalid date or time format');
     }
-    return new Date(localDate.getTime() - 6 * 60 * 60 * 1000);
+    return instant;
   }
 
   async createMeeting(dto: CreateMeetingDto) {
@@ -32,7 +42,7 @@ export class MeetingService {
         start,
         end,
         link: dto.link,
-        date: new Date(`${dto.date}T00:00:00`),
+        date: this.convertBdTimeToUtc(dto.date, '00:00'),
       },
     });
 
@@ -49,7 +59,18 @@ export class MeetingService {
       where: {
         [role === 'TEACHER' ? 'teacherId' : 'userId']: userId,
       },
-      include: { Rating: true },
+      // The counterpart and the tuition are what the UI actually labels a
+      // session with, so hydrate them here instead of making the client
+      // fan out one request per meeting.
+      include: {
+        Rating: true,
+        User: { select: { id: true, name: true, email: true, profileImage: true } },
+        Teacher: { select: { id: true, name: true, email: true, profileImage: true } },
+        Post: {
+          select: { id: true, subject: true, Class: true, medium: true, fees: true },
+        },
+      },
+      orderBy: { start: 'asc' },
     });
   }
 

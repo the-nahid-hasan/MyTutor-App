@@ -18,6 +18,29 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+/**
+ * Pages that must never trigger the session-expiry bounce: the marketing site
+ * and every auth screen. Redirecting away from these is what turns one 401 into
+ * a reload loop, since the destination is itself behind the edge guard.
+ */
+const NO_BOUNCE = [
+  '/student/',
+  '/teacher/',
+  '/admin/',
+  '/verify-email',
+  '/verifiedEmail',
+  '/forgot-password',
+  '/change-email',
+  '/change-password',
+  '/account-blocked',
+  '/unauthorized',
+];
+
+function shouldBounce(pathname: string): boolean {
+  if (pathname === '/') return false;
+  return !NO_BOUNCE.some((prefix) => pathname.startsWith(prefix));
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -26,10 +49,10 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       typeof window !== 'undefined' &&
-      !window.location.pathname.startsWith('/admin') &&
-      !['/', '/home'].includes(window.location.pathname)
+      shouldBounce(window.location.pathname)
     ) {
-      window.location.href = '/home';
+      const next = `${window.location.pathname}${window.location.search}`;
+      window.location.href = `/student/signin?next=${encodeURIComponent(next)}`;
     }
     return Promise.reject(error);
   },

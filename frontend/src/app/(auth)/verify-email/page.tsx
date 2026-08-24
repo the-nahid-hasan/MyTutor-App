@@ -43,7 +43,7 @@ function VerifyEmailContent() {
       login(data.user as User);
       await refreshAuth();
       toast.success('Email verified — you are signed in!');
-      router.push('/home');
+      router.push('/overview');
     } catch (error) {
       toast.error(getErrorMessage(error, 'Verification failed'));
     } finally {

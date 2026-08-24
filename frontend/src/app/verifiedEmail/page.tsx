@@ -15,7 +15,7 @@ function VerifiedEmailInner() {
   useEffect(() => {
     refreshAuth();
     const timer = setTimeout(() => {
-      router.replace(params.get('next') || '/home');
+      router.replace(params.get('next') || '/overview');
     }, 1800);
     return () => clearTimeout(timer);
   }, [router, params, refreshAuth]);

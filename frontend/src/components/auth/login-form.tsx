@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label, FieldError } from '@/components/ui/form-controls';
 import { api, getErrorMessage } from '@/lib/api';
 import { useAuth } from '@/context/auth-provider';
+import { postLoginPath } from '@/lib/utils';
 import type { Role, User } from '@/lib/types';
 import { GoogleButton } from './google-button';
 
@@ -41,7 +42,7 @@ export function LoginForm({ role }: { role: Extract<Role, 'STUDENT' | 'TEACHER'>
       login(data.user as User);
       await refreshAuth();
       toast.success(`Welcome back, ${data.user.name.split(' ')[0]}!`);
-      router.push('/home');
+      router.push(postLoginPath(data.user.role));
     } catch (error: any) {
       const message = getErrorMessage(error, 'Login failed');
       // New accounts must verify their email first — guide them there.

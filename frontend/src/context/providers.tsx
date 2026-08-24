@@ -4,6 +4,7 @@ import { ThemeProvider } from 'next-themes';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Toaster } from 'sonner';
 import type { ReactNode } from 'react';
+import { CommandPalette } from '@/components/layout/command-palette';
 import { AuthProvider } from './auth-provider';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -20,6 +21,9 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
       <AuthProvider>
         {content}
+        {/* Global so ⌘K works on the landing page too; renders nothing when
+            nobody is signed in. */}
+        <CommandPalette />
         <Toaster
           position="top-right"
           richColors

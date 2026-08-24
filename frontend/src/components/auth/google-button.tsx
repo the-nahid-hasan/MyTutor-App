@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api, getErrorMessage } from '@/lib/api';
 import { useAuth } from '@/context/auth-provider';
+import { postLoginPath } from '@/lib/utils';
 import type { Role, User } from '@/lib/types';
 
 function GoogleIcon() {
@@ -48,7 +49,7 @@ function GoogleButtonInner({ role }: { role: Role }) {
         });
         login(data.user as User);
         toast.success('Welcome to MyTutor!');
-        router.push('/home');
+        router.push(postLoginPath(data.user?.role));
       } catch (error) {
         toast.error(getErrorMessage(error, 'Google sign-in failed'));
       } finally {

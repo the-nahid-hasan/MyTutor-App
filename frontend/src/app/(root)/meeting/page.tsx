@@ -2,10 +2,23 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import {
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  isToday,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns';
 import {
   CalendarDays,
   CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Link2,
   Star,
@@ -16,7 +29,15 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/form-controls';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge, EmptyState, Skeleton } from '@/components/ui/data-display';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Badge,
+  EmptyState,
+  Skeleton,
+} from '@/components/ui/data-display';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -25,16 +46,32 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/overlays';
+import { PageHeader } from '@/components/layout/page-header';
+import { AddToCalendar } from '@/components/meeting/add-to-calendar';
+import { NextSessionCard, counterpart } from '@/components/meeting/next-session-card';
 import { api, getErrorMessage } from '@/lib/api';
 import { useAuth } from '@/context/auth-provider';
+import { useNow } from '@/hooks/use-now';
+import { meetingTitle } from '@/lib/calendar';
 import type { Meeting } from '@/lib/types';
-import { formatDate } from '@/lib/utils';
+import {
+  cn,
+  countdownTo,
+  formatDate,
+  formatTimeRange,
+  getProfileImage,
+  isJoinable,
+  toDateInputValue,
+  toTimeInputValue,
+} from '@/lib/utils';
 
 export default function MeetingPage() {
   const { user } = useAuth();
-  const router = useRouter();
+  const now = useNow(30_000);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
 
   const [reschedule, setReschedule] = useState<Meeting | null>(null);
   const [resForm, setResForm] = useState({ date: '', start: '', end: '', link: '' });
@@ -62,24 +99,24 @@ export default function MeetingPage() {
   }, [user?.id]);
 
   const { upcoming, past } = useMemo(() => {
-    const now = Date.now();
+    const reference = now || Date.now();
     return {
       upcoming: meetings
-        .filter((m) => new Date(m.end ?? m.start).getTime() >= now)
+        .filter((m) => new Date(m.end ?? m.start).getTime() >= reference)
         .sort((a, b) => +new Date(a.start) - +new Date(b.start)),
       past: meetings
-        .filter((m) => new Date(m.end ?? m.start).getTime() < now)
+        .filter((m) => new Date(m.end ?? m.start).getTime() < reference)
         .sort((a, b) => +new Date(b.start) - +new Date(a.start)),
     };
-  }, [meetings]);
+  }, [meetings, now]);
 
   function openReschedule(meeting: Meeting) {
-    const start = new Date(meeting.start);
-    const end = new Date(meeting.end);
+    // Prefill in the viewer's own timezone — `saveReschedule` parses the inputs
+    // as local time, so a UTC prefill would silently shift the meeting.
     setResForm({
-      date: start.toISOString().slice(0, 10),
-      start: start.toISOString().slice(11, 16),
-      end: end.toISOString().slice(11, 16),
+      date: toDateInputValue(meeting.start),
+      start: toTimeInputValue(meeting.start),
+      end: toTimeInputValue(meeting.end),
       link: meeting.link,
     });
     setReschedule(meeting);
@@ -89,6 +126,10 @@ export default function MeetingPage() {
     if (!reschedule) return;
     if (!resForm.date || !resForm.start || !resForm.end) {
       toast.error('Fill in date and times');
+      return;
+    }
+    if (resForm.end <= resForm.start) {
+      toast.error('The end time must be after the start time');
       return;
     }
     setBusy(true);
@@ -140,8 +181,7 @@ export default function MeetingPage() {
         review,
         postId: ratingTarget.postId,
         ratingBy: user.id,
-        ratingTo:
-          user.role === 'STUDENT' ? ratingTarget.teacherId : ratingTarget.userId,
+        ratingTo: user.role === 'STUDENT' ? ratingTarget.teacherId : ratingTarget.userId,
         meetingId: ratingTarget.id,
       });
       toast.success('Thanks for the review!');
@@ -158,48 +198,76 @@ export default function MeetingPage() {
 
   function MeetingCard({ meeting, isPast }: { meeting: Meeting; isPast: boolean }) {
     const alreadyRated = meeting.Rating?.some((r) => r.ratingBy === user?.id);
+    const other = counterpart(meeting, user?.role);
+    const joinable = now > 0 && isJoinable(meeting.start, meeting.end);
+
     return (
       <Card>
         <CardContent className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold">{meeting.title}</h3>
-                <Badge variant={isPast ? 'secondary' : 'accent'}>
-                  {isPast ? 'Completed' : 'Upcoming'}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-semibold">{meetingTitle(meeting)}</h3>
+                <Badge variant={isPast ? 'secondary' : joinable ? 'success' : 'accent'}>
+                  {isPast ? 'Completed' : now > 0 ? countdownTo(meeting.start, meeting.end) : 'Upcoming'}
                 </Badge>
               </div>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5" />
-                  {formatDate(meeting.start, true)}
+                  {formatDate(meeting.start)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
-                  {new Date(meeting.start).toLocaleTimeString('en-GB', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}{' '}
-                  –{' '}
-                  {new Date(meeting.end).toLocaleTimeString('en-GB', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                  {formatTimeRange(meeting.start, meeting.end)}
                 </span>
+                {meeting.Post?.medium && <span>{meeting.Post.medium}</span>}
               </div>
+              {other && (
+                <Link
+                  href={`/profile/${other.id}`}
+                  className="mt-3 inline-flex items-center gap-2 text-xs transition-colors hover:text-primary"
+                >
+                  <Avatar className="h-6 w-6">
+                    <AvatarImage src={getProfileImage(other.profileImage)} alt="" />
+                    <AvatarFallback name={other.name} className="text-[9px]" />
+                  </Avatar>
+                  <span className="font-medium">{other.name}</span>
+                  <span className="text-muted-foreground">
+                    · {user?.role === 'TEACHER' ? 'Student' : 'Tutor'}
+                  </span>
+                </Link>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {!isPast && (
                 <>
-                  <Button size="sm" asChild>
-                    <Link href={`/meeting-room/${meeting.id}`}>
-                      <Video className="h-3.5 w-3.5" /> Join
-                    </Link>
+                  <Button
+                    size="sm"
+                    asChild={joinable}
+                    disabled={!joinable}
+                    title={joinable ? undefined : 'Opens 10 minutes before the session'}
+                  >
+                    {joinable ? (
+                      <Link href={`/meeting-room/${meeting.id}`}>
+                        <Video className="h-3.5 w-3.5" /> Join
+                      </Link>
+                    ) : (
+                      <>
+                        <Video className="h-3.5 w-3.5" /> Join
+                      </>
+                    )}
                   </Button>
+                  <AddToCalendar meeting={meeting} label="Calendar" />
                   <Button size="sm" variant="outline" onClick={() => openReschedule(meeting)}>
                     <CalendarPlus className="h-3.5 w-3.5" /> Reschedule
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setCancelTarget(meeting)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Cancel meeting"
+                    onClick={() => setCancelTarget(meeting)}
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </>
@@ -217,15 +285,27 @@ export default function MeetingPage() {
                   <Star className="h-3.5 w-3.5" /> Rate session
                 </Button>
               )}
-              {isPast && alreadyRated && (
-                <Badge variant="success">Reviewed</Badge>
-              )}
+              {isPast && alreadyRated && <Badge variant="success">Reviewed</Badge>}
             </div>
           </div>
         </CardContent>
       </Card>
     );
   }
+
+  /* -------------------------------- calendar -------------------------------- */
+  const monthGrid = useMemo(() => {
+    const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 });
+    return eachDayOfInterval({ start, end });
+  }, [month]);
+
+  const dayMeetings = useMemo(() => {
+    if (!selectedDay) return [];
+    return meetings
+      .filter((m) => isSameDay(new Date(m.start), selectedDay))
+      .sort((a, b) => +new Date(a.start) - +new Date(b.start));
+  }, [meetings, selectedDay]);
 
   if (loading) {
     return (
@@ -238,53 +318,182 @@ export default function MeetingPage() {
   }
 
   return (
-    <div className="container max-w-4xl space-y-8 py-8 md:py-10">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-          Your meetings
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Join upcoming sessions, reschedule, and review completed ones.
-        </p>
-      </div>
+    <div className="container max-w-4xl py-8 md:py-10">
+      <PageHeader
+        eyebrow="Schedule"
+        title="Your sessions"
+        description="Join upcoming sessions, add them to your calendar, reschedule, and review completed ones."
+      />
 
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Upcoming <Badge variant="accent">{upcoming.length}</Badge>
-        </h2>
-        {upcoming.length === 0 ? (
-          <EmptyState
-            icon={<Video />}
-            title="No upcoming meetings"
-            description="After a successful tuition payment you can schedule your first session."
-            action={
-              <Button variant="outline" asChild>
-                <Link href="/home">Browse tuitions</Link>
-              </Button>
-            }
-          />
-        ) : (
-          upcoming.map((m) => <MeetingCard key={m.id} meeting={m} isPast={false} />)
-        )}
-      </section>
-
-      {past.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Past <Badge variant="secondary">{past.length}</Badge>
-          </h2>
-          {past.map((m) => (
-            <MeetingCard key={m.id} meeting={m} isPast />
-          ))}
-        </section>
+      {upcoming[0] && (
+        <div className="mb-6">
+          <NextSessionCard meeting={upcoming[0]} role={user?.role} />
+        </div>
       )}
+
+      <Tabs defaultValue="list">
+        <TabsList>
+          <TabsTrigger value="list">List</TabsTrigger>
+          <TabsTrigger value="calendar">
+            <CalendarDays className="h-3.5 w-3.5" /> Calendar
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ---------------------------------- list --------------------------------- */}
+        <TabsContent value="list" className="space-y-8">
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Upcoming <Badge variant="accent">{upcoming.length}</Badge>
+            </h2>
+            {upcoming.length === 0 ? (
+              <EmptyState
+                icon={<Video />}
+                title="No upcoming sessions"
+                description="After a successful tuition payment you can schedule your first session."
+                action={
+                  <Button variant="outline" asChild>
+                    <Link href="/home">Browse tuitions</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              upcoming.map((m) => <MeetingCard key={m.id} meeting={m} isPast={false} />)
+            )}
+          </section>
+
+          {past.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Past <Badge variant="secondary">{past.length}</Badge>
+              </h2>
+              {past.map((m) => (
+                <MeetingCard key={m.id} meeting={m} isPast />
+              ))}
+            </section>
+          )}
+        </TabsContent>
+
+        {/* -------------------------------- calendar ------------------------------- */}
+        <TabsContent value="calendar">
+          <Card>
+            <div className="flex items-center justify-between gap-3 border-b p-4">
+              <h2 className="font-display text-base font-semibold">
+                {format(month, 'MMMM yyyy')}
+              </h2>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Previous month"
+                  onClick={() => setMonth((m) => addMonths(m, -1))}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setMonth(startOfMonth(new Date()));
+                    setSelectedDay(new Date());
+                  }}
+                >
+                  Today
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Next month"
+                  onClick={() => setMonth((m) => addMonths(m, 1))}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <CardContent className="p-4">
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+                  <div key={day} className="label-micro pb-2">
+                    {day.slice(0, 1)}
+                    <span className="hidden sm:inline">{day.slice(1)}</span>
+                  </div>
+                ))}
+                {monthGrid.map((day) => {
+                  const count = meetings.filter((m) =>
+                    isSameDay(new Date(m.start), day),
+                  ).length;
+                  const outside = !isSameMonth(day, month);
+                  const selected = selectedDay && isSameDay(day, selectedDay);
+                  return (
+                    <button
+                      key={day.toISOString()}
+                      type="button"
+                      onClick={() => setSelectedDay(day)}
+                      aria-label={`${format(day, 'd MMMM yyyy')}${count ? `, ${count} session(s)` : ''}`}
+                      aria-pressed={!!selected}
+                      className={cn(
+                        'relative flex aspect-square flex-col items-center justify-center rounded-md text-sm transition-colors',
+                        outside && 'text-muted-foreground/40',
+                        !outside && 'hover:bg-secondary',
+                        isToday(day) && !selected && 'font-bold text-primary',
+                        selected && 'bg-primary text-primary-foreground hover:bg-primary',
+                      )}
+                    >
+                      {format(day, 'd')}
+                      {count > 0 && (
+                        <span
+                          className={cn(
+                            'absolute bottom-1 h-1.5 w-1.5 rounded-full',
+                            selected ? 'bg-primary-foreground' : 'bg-primary',
+                          )}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="mt-4 space-y-3">
+            {!selectedDay ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                Pick a day to see its sessions. Dots mark days with a session.
+              </p>
+            ) : dayMeetings.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No sessions on {format(selectedDay, 'd MMMM yyyy')}.
+              </p>
+            ) : (
+              <>
+                <h3 className="text-sm font-semibold">
+                  {format(selectedDay, 'EEEE d MMMM')} · {dayMeetings.length} session
+                  {dayMeetings.length === 1 ? '' : 's'}
+                </h3>
+                {dayMeetings.map((m) => (
+                  <MeetingCard
+                    key={m.id}
+                    meeting={m}
+                    isPast={new Date(m.end ?? m.start).getTime() < (now || Date.now())}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Reschedule dialog */}
       <Dialog open={!!reschedule} onOpenChange={(v) => !v && setReschedule(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reschedule meeting</DialogTitle>
-            <DialogDescription>Pick a new date and time slot.</DialogDescription>
+            <DialogTitle>Reschedule session</DialogTitle>
+            <DialogDescription>
+              Times are read in your own timezone
+              {typeof Intl !== 'undefined' &&
+                ` (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}
+              .
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-2">
@@ -336,17 +545,17 @@ export default function MeetingPage() {
       <Dialog open={!!cancelTarget} onOpenChange={(v) => !v && setCancelTarget(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel this meeting?</DialogTitle>
+            <DialogTitle>Cancel this session?</DialogTitle>
             <DialogDescription>
               The meeting is removed and the related payment is marked cancelled.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCancelTarget(null)}>
-              Keep meeting
+              Keep session
             </Button>
             <Button variant="destructive" onClick={cancelMeeting} loading={busy}>
-              Cancel meeting
+              Cancel session
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -368,9 +577,10 @@ export default function MeetingPage() {
                 className="transition-transform hover:scale-110"
               >
                 <Star
-                  className={`h-8 w-8 ${
-                    star <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'
-                  }`}
+                  className={cn(
+                    'h-8 w-8',
+                    star <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground',
+                  )}
                 />
               </button>
             ))}

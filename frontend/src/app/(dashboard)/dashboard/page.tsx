@@ -57,6 +57,27 @@ interface MonthlyPoint {
   payments: number;
 }
 
+/**
+ * Chart styling driven off the theme tokens instead of fixed hex values, so the
+ * charts follow the palette and stay readable in dark mode. Recharts writes
+ * these straight into SVG presentation attributes and inline styles, both of
+ * which resolve `var()` at computed-value time.
+ */
+const CHART = {
+  primary: 'hsl(var(--primary))',
+  accent: 'hsl(var(--chart-2))',
+  tick: { fontSize: 12, fill: 'hsl(var(--muted-foreground))' },
+  tooltip: {
+    borderRadius: 'var(--radius)',
+    border: '1px solid hsl(var(--border))',
+    background: 'hsl(var(--popover))',
+    color: 'hsl(var(--popover-foreground))',
+    boxShadow: '0 8px 24px -8px hsl(222 47% 11% / 0.18)',
+    fontSize: 13,
+  },
+  tooltipItem: { color: 'hsl(var(--popover-foreground))' },
+} as const;
+
 export default function AdminDashboardPage() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -139,26 +160,20 @@ export default function AdminDashboardPage() {
                   <AreaChart data={monthly} margin={{ left: -18, right: 8, top: 8 }}>
                     <defs>
                       <linearGradient id="usersFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0} />
+                        <stop offset="0%" stopColor={CHART.primary} stopOpacity={0.35} />
+                        <stop offset="100%" stopColor={CHART.primary} stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="postsFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6366f1" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                        <stop offset="0%" stopColor={CHART.accent} stopOpacity={0.35} />
+                        <stop offset="100%" stopColor={CHART.accent} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(226 12% 46%)' }} />
-                    <YAxis tick={{ fontSize: 12, fill: 'hsl(226 12% 46%)' }} allowDecimals={false} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: '0.75rem',
-                        border: '1px solid hsl(220 13% 88%)',
-                        background: 'hsl(0 0% 100%)',
-                      }}
-                    />
-                    <Area type="monotone" dataKey="users" stroke="#8b5cf6" fill="url(#usersFill)" strokeWidth={2} />
-                    <Area type="monotone" dataKey="posts" stroke="#6366f1" fill="url(#postsFill)" strokeWidth={2} />
+                    <XAxis dataKey="month" tick={CHART.tick} />
+                    <YAxis tick={CHART.tick} allowDecimals={false} />
+                    <Tooltip contentStyle={CHART.tooltip} itemStyle={CHART.tooltipItem} />
+                    <Area type="monotone" dataKey="users" stroke={CHART.primary} fill="url(#usersFill)" strokeWidth={2} />
+                    <Area type="monotone" dataKey="posts" stroke={CHART.accent} fill="url(#postsFill)" strokeWidth={2} />
                   </AreaChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -172,16 +187,14 @@ export default function AdminDashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={monthly} margin={{ left: -18, right: 8, top: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(226 12% 46%)' }} />
-                    <YAxis tick={{ fontSize: 12, fill: 'hsl(226 12% 46%)' }} allowDecimals={false} />
+                    <XAxis dataKey="month" tick={CHART.tick} />
+                    <YAxis tick={CHART.tick} allowDecimals={false} />
                     <Tooltip
-                      contentStyle={{
-                        borderRadius: '0.75rem',
-                        border: '1px solid hsl(220 13% 88%)',
-                        background: 'hsl(0 0% 100%)',
-                      }}
+                      contentStyle={CHART.tooltip}
+                      itemStyle={CHART.tooltipItem}
+                      cursor={{ fill: 'hsl(var(--muted) / 0.6)' }}
                     />
-                    <Bar dataKey="payments" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="payments" fill={CHART.primary} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

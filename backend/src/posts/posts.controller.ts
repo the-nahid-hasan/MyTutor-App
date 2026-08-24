@@ -55,6 +55,15 @@ export class PostsController {
     return this.postsService.getUserAllPost(userId);
   }
 
+  // Must stay above `@Get(':id')` or the wildcard swallows the literal path.
+  @ActiveOnly()
+  @VerifiedOnly()
+  @Roles(Role.TEACHER)
+  @Get('my-requests')
+  getMyTutorRequests(@CurrentUser() user: SafeUser) {
+    return this.postsService.getMyTutorRequests(user.id);
+  }
+
   @Public()
   @Get(':id')
   getPostById(@Param('id') id: string, @Query('userId') userId?: string) {
