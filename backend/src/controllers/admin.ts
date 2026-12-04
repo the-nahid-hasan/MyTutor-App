@@ -2,7 +2,8 @@ import { NextFunction, Request, Response } from 'express'
 import { prisma } from '../index'
 import { BadRequestException } from '../exceptions/bad-request'
 import { ErrorCode } from '../exceptions/root'
-import { hashSync, compareSync } from 'bcrypt'
+import { hashSync, compareSync, compare } from 'bcrypt'
+import { signAuthToken, setAuthCookies, sanitizeUser } from '../utils/authHelpers'
 import { NotFoundException } from '../exceptions/not-found'
 import { UnauthorizedException } from '../exceptions/unauthorized'
 import { ForbiddenException } from '../exceptions/forbidden'
@@ -49,9 +50,11 @@ export const adminLogin = async (
 
     const { email, password } = req.body
 
+    const normalizedEmail = email.toLowerCase().trim()
+
     const admin = await prisma.user.findFirst({
       where: {
-        email,
+        email: normalizedEmail,
         role: 'ADMIN'
       }
     })
@@ -83,45 +86,30 @@ export const adminLogin = async (
       )
     }
 
-    if (!compareSync(password, admin.password)) {
-      logger.warn('Admin login failed - incorrect password', { email })
+    if (!(await compare(password, admin.password))) {
+      logger.warn('Admin login failed - incorrect password', { email: normalizedEmail })
       return next(
         new UnauthorizedException('Invalid credentials', ErrorCode.UNAUTHORIZED)
       )
     }
 
     logger.debug('Generating JWT token for admin', { adminId: admin.id })
-    const token = jwt.sign(
-      { userId: admin.id, role: admin.role },
-      JWT_SECRET!,
-      { expiresIn: '8h' } // Shorter expiry for admin sessions
+    const token = signAuthToken(
+      { userId: admin.id, role: admin.role, verified: admin.verified },
+      '8h'
     )
 
     const maxAge = 8 * 3600 * 1000 // 8 hours
+    const adminData = sanitizeUser(admin)
 
     logger.info('Admin login successful', { adminId: admin.id })
 
-    // Remove password from response
-    const { password: _, ...adminData } = admin
-
-    res
-      .cookie('token', token, {
-        httpOnly: false,
-        maxAge,
-        secure: false, // Always false for localhost
-        sameSite: 'lax',
-        path: '/'
-      })
-      .cookie('user', JSON.stringify(adminData), {
-        httpOnly: false,
-        maxAge,
-        secure: false, // Always false for localhost
-        sameSite: 'lax',
-        path: '/'
-      })
+    setAuthCookies(res, token, adminData, maxAge)
       .status(200)
       .json({
-        message: 'Admin login successful!'
+        success: true,
+        message: 'Admin login successful!',
+        user: adminData
       })
   } catch (error) {
     logger.error('Admin login error', { error })

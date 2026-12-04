@@ -8,6 +8,7 @@ import meetingRoutes from './meeting'
 import paymentRouter from './payment'
 import dashboardRoutes from './dashboard'
 import adminRoutes from './admin'
+import aiRoutes from './ai'
 
 
 
@@ -22,5 +23,6 @@ rootRouter.use('/meeting',meetingRoutes);
 rootRouter.use('/payment',paymentRouter);
 rootRouter.use('/dashboard',dashboardRoutes);
 rootRouter.use('/admin', adminRoutes);
+rootRouter.use('/ai', aiRoutes);
 
 export default rootRouter

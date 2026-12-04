@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Cookies from 'js-cookie'
+import { api } from '@/_lib/api'
 
 // User types based on your backend
 export type UserRole = 'STUDENT' | 'TEACHER' | 'ADMIN'
@@ -51,41 +52,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const checkAuthStatus = async () => {
     try {
       const token = Cookies.get('token')
-      const userCookie = Cookies.get('user')
-      
-      console.log('=== checkAuthStatus ===')
-      console.log('Raw token cookie:', token)
-      console.log('Raw user cookie:', userCookie)
-
       if (!token) {
-        console.log('No token found, setting user to null')
         setUser(null)
-        setLoading(false)
         return
       }
 
+      const userCookie = Cookies.get('user')
       if (userCookie) {
         try {
-          // Parse the user cookie (which is stored as JSON string)
-          const parsedUser = JSON.parse(userCookie)
-          console.log('Parsed user:', parsedUser)
-          setUser(parsedUser)
-        } catch (error) {
-          console.error('Error parsing user cookie:', error)
+          setUser(JSON.parse(userCookie))
+        } catch {
           Cookies.remove('user')
-          Cookies.remove('token')
-          setUser(null)
         }
-      } else {
-        console.log('No user cookie found')
-        setUser(null)
       }
 
-      setLoading(false)
-      console.log('=== checkAuthStatus complete ===')
-    } catch (error) {
-      console.error('Auth check failed:', error)
+      // Validate token with backend and refresh user state
+      const res = await api.get<{ success: boolean; user: User }>('auth/me')
+      if (res.data?.user) {
+        setUser(res.data.user)
+        Cookies.set('user', JSON.stringify(res.data.user), { expires: 7 })
+      }
+    } catch {
+      Cookies.remove('user')
+      Cookies.remove('token')
       setUser(null)
+    } finally {
       setLoading(false)
     }
   }
@@ -99,7 +90,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await checkAuthStatus()
   }
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await api.post('auth/logout')
+    } catch {
+      // Proceed with local cleanup even if backend request fails
+    }
     setUser(null)
     Cookies.remove('token')
     Cookies.remove('user')

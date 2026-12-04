@@ -81,30 +81,16 @@ export default function LoginForm ({
     setIsIncorrectPassword(false)
     
     try {
-      const response = await api.post<{ message: string; errorCode?: number }>('auth/login', {
+      await api.post<{ message: string }>('auth/login', {
         email,
         password,
         role
       })
 
-      console.log('Login response:', response.data)
-
-      // Check if the response contains an error code
-      if (response.data.errorCode === 1007) {
-        // Handle invalid credentials error
-        setShowError('Invalid email or password')
-        setIsIncorrectPassword(true)
-        showToast('error', response.data.message || 'Invalid credentials!')
-      }else{
-        
-        // Success case
-        showToast('success', response.data.message || 'Login Successful!')
-        setIsIncorrectPassword(false)
-        
-        // Refresh auth context to pick up new cookies, then navigate
-        await refreshAuth()
-        router.push('/home')
-      }
+      showToast('success', 'Login Successful!')
+      setIsIncorrectPassword(false)
+      await refreshAuth()
+      router.push('/home')
 
       
     } catch (err) {

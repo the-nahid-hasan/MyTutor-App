@@ -65,6 +65,8 @@ export default function RegistrationForm({
   const handleRegistration = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setIsLoading(true)
+    setShowError('')
+    setIsIncorrectInput(false)
     
     try {
       const formData = new FormData()

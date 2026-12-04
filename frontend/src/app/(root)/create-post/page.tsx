@@ -1,5 +1,6 @@
 'use client'
 import { api } from '@/_lib/api'
+import { aiApi } from '@/_lib/aiApi'
 import { showToast } from '@/utils/toastService'
 import { useState } from 'react'
 import { classLevels, subjectOptions } from '@/lib/subjectAndClass'
@@ -19,6 +20,44 @@ const CreatePost = () => {
     preferableDate: '' // New field for location
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false)
+
+  const handleGenerateDescription = async () => {
+    const finalSubject =
+      formData.subject === 'Other' ? formData.customSubject : formData.subject
+    if (!formData.medium && !formData.selectedClass && !finalSubject) {
+      showToast('error', 'Please select medium, class, or subject first!')
+      return
+    }
+
+    setIsGeneratingDescription(true)
+    try {
+      const timeRange =
+        formData.preferableStartTime && formData.preferableEndTime
+          ? `${formData.preferableStartTime} - ${formData.preferableEndTime}`
+          : undefined
+
+      const data = await aiApi.generatePostDescription({
+        medium: formData.medium || undefined,
+        classLevel: formData.selectedClass || undefined,
+        subject: finalSubject || undefined,
+        fees: formData.fees || undefined,
+        preferableTime: timeRange,
+        duration: formData.duration || undefined,
+        notes: formData.description.trim() || undefined
+      })
+      setFormData(prev => ({
+        ...prev,
+        description: data.description
+      }))
+      showToast('success', 'AI description generated!')
+    } catch (error) {
+      console.error('AI description error:', error)
+      showToast('error', 'Failed to generate AI description')
+    } finally {
+      setIsGeneratingDescription(false)
+    }
+  }
 
   // Handle all input changes in one function
   interface FormData {
@@ -641,22 +680,39 @@ const CreatePost = () => {
                   </div>
 
                   <div className='space-y-4'>
-                    <label className='text-lg font-semibold text-gray-700 dark:text-gray-300 flex items-center'>
-                      <svg
-                        className='w-5 h-5 mr-2 text-red-500'
-                        fill='none'
-                        stroke='currentColor'
-                        viewBox='0 0 24 24'
+                    <div className='flex flex-wrap items-center justify-between gap-3'>
+                      <label className='text-lg font-semibold text-gray-700 dark:text-gray-300 flex items-center'>
+                        <svg
+                          className='w-5 h-5 mr-2 text-red-500'
+                          fill='none'
+                          stroke='currentColor'
+                          viewBox='0 0 24 24'
+                        >
+                          <path
+                            strokeLinecap='round'
+                            strokeLinejoin='round'
+                            strokeWidth='2'
+                            d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'
+                          />
+                        </svg>
+                        Description & Requirements
+                      </label>
+                      <button
+                        type='button'
+                        onClick={handleGenerateDescription}
+                        disabled={isGeneratingDescription}
+                        className='inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60'
                       >
-                        <path
-                          strokeLinecap='round'
-                          strokeLinejoin='round'
-                          strokeWidth='2'
-                          d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'
-                        />
-                      </svg>
-                      Description & Requirements
-                    </label>
+                        {isGeneratingDescription ? (
+                          <>
+                            <span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin'></span>
+                            Generating...
+                          </>
+                        ) : (
+                          <>✨ Generate with AI</>
+                        )}
+                      </button>
+                    </div>
                     <div className='relative'>
                       <textarea
                         id='description'

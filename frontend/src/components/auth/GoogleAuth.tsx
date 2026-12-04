@@ -1,63 +1,48 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useGoogleLogin } from '@react-oauth/google'
 import { Button } from '@/components/ui/button'
 import { FcGoogle } from 'react-icons/fc'
 import { showToast } from '@/utils/toastService'
 import { useAuth } from '@/context/AuthProvider'
+import { api } from '@/_lib/api'
 
 interface GoogleAuthProps {
   role?: 'STUDENT' | 'TEACHER'
 }
 
-export default function GoogleAuth({ role = 'STUDENT' }: GoogleAuthProps) {
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+
+function GoogleAuthEnabled({ role = 'STUDENT' }: GoogleAuthProps) {
   const [isLoading, setIsLoading] = useState(false)
   const { refreshAuth } = useAuth()
+  const router = useRouter()
 
   const login = useGoogleLogin({
     onSuccess: async (response) => {
       try {
         setIsLoading(true)
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/google`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ 
-            token: response.access_token,
-            role 
-          }),
-          credentials: 'include',
+        await api.post('auth/google', {
+          token: response.access_token,
+          role,
         })
 
-        const data = await res.json()
-
-        if (!res.ok) {
-          throw new Error(data.message || 'Authentication failed')
-        }
-
-        showToast('success','Successfully logged in with Google!')
-        
-        // Refresh auth context to pick up new cookies
+        showToast('success', 'Successfully logged in with Google!')
         await refreshAuth()
-        
-        // Wait a moment for the auth context to update, then check if authenticated
-        setTimeout(() => {
-          // Force a page reload to ensure all contexts are updated
-          window.location.href = '/home'
-        }, 200)
-        
-      } catch (error) {
-        console.error('Google auth error:', error)
-        showToast('error',error instanceof Error ? error.message : 'Authentication failed')
+        router.push('/home')
+      } catch (error: any) {
+        const message =
+          error?.response?.data?.message ||
+          (error instanceof Error ? error.message : 'Authentication failed')
+        showToast('error', message)
       } finally {
         setIsLoading(false)
       }
     },
-    onError: (error) => {
-      console.error('Google login error:', error)
-      showToast('error','Google authentication failed')
+    onError: () => {
+      showToast('error', 'Google authentication failed')
       setIsLoading(false)
     },
   })
@@ -74,4 +59,22 @@ export default function GoogleAuth({ role = 'STUDENT' }: GoogleAuthProps) {
       <span className="flex-1">{isLoading ? 'Please wait...' : 'Continue with Google'}</span>
     </Button>
   )
-} 
+}
+
+export default function GoogleAuth({ role = 'STUDENT' }: GoogleAuthProps) {
+  if (!GOOGLE_CLIENT_ID) {
+    return (
+      <Button
+        variant="outline"
+        type="button"
+        className="w-full bg-white text-gray-400 font-medium py-2.5 px-4 border border-gray-200 rounded-lg cursor-not-allowed"
+        onClick={() => showToast('info', 'Google Sign-In is not configured for local development.')}
+      >
+        <FcGoogle className="mr-2 h-5 w-5 opacity-50" />
+        <span className="flex-1">Continue with Google (Not configured)</span>
+      </Button>
+    )
+  }
+
+  return <GoogleAuthEnabled role={role} />
+}

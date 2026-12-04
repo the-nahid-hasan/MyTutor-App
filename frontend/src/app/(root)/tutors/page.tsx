@@ -3,19 +3,22 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { api } from '@/_lib/api'
+import { aiApi, RecommendedTutor } from '@/_lib/aiApi'
 import { showToast } from '@/utils/toastService'
 import {getProfileImageUrl} from '@/utils/getProfileImage'
 import { getUserData } from '@/utils/cookiesUserData'
 import LoadingState from '@/components/loading/LoadingState'
 
 interface Tutor {
-  id: number
+  id: number | string
   name: string
   skills: string
   profileImage: string
   role: string
   totalRating: string
   averageRating: number
+  matchScore?: number
+  matchReason?: string
 }
 
 interface ApiResponse {
@@ -25,11 +28,14 @@ interface ApiResponse {
 export default function TutorsPage () {
   const [tutors, setTutors] = useState<Tutor[]>([])
   const [filteredTutors, setfilteredTutors] = useState<Tutor[]>([])
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<number | string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedSkill, setSelectedSkill] = useState('')
   const [minRating, setMinRating] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  const [aiQuery, setAiQuery] = useState('')
+  const [isAiSearching, setIsAiSearching] = useState(false)
+  const [aiResults, setAiResults] = useState<RecommendedTutor[] | null>(null)
   const router = useRouter()
 
   // Extract unique skills from tutors
@@ -103,7 +109,7 @@ export default function TutorsPage () {
     setfilteredTutors(result)
   }, [searchTerm, selectedSkill, minRating, tutors])
 
-  const handleChat = async (contactUserId: number) => {
+  const handleChat = async (contactUserId: number | string) => {
     try {
       const res = await api.post<{ message: string }>(
         `/chat/users/connect/${contactUserId}`
@@ -130,11 +136,100 @@ export default function TutorsPage () {
     setSearchTerm('')
     setSelectedSkill('')
     setMinRating(0)
+    setAiQuery('')
+    setAiResults(null)
   }
+
+  const handleSmartAiSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    if (!aiQuery.trim()) {
+      showToast('error', 'Describe what kind of tutor you are looking for!')
+      return
+    }
+    setIsAiSearching(true)
+    try {
+      const data = await aiApi.recommendTutors({
+        query: aiQuery.trim(),
+        limit: 8
+      })
+      setAiResults(data.recommendations)
+      if (data.recommendations.length === 0) {
+        showToast('info', 'No matching tutors found for your query.')
+      }
+    } catch (error) {
+      console.error('Smart AI search failed:', error)
+      showToast('error', 'AI search failed. Please try again.')
+    } finally {
+      setIsAiSearching(false)
+    }
+  }
+
+  const displayedTutors: Tutor[] = aiResults
+    ? aiResults.map(rec => ({
+        id: rec.id,
+        name: rec.name,
+        skills: rec.skills || '',
+        profileImage: rec.profileImage || '',
+        role: 'TEACHER',
+        totalRating: String(rec.totalRatings || 0),
+        averageRating: rec.averageRating || 0,
+        matchScore: rec.matchScore,
+        matchReason: rec.matchReason
+      }))
+    : filteredTutors
 
   return (
     <div className='min-h-screen bg-gray-50 dark:bg-gray-900'>
       <div className='container pt-4 mx-auto px-4 max-w-7xl min-h-screen'>
+        {/* Smart AI Search Banner */}
+        <div className='bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 rounded-2xl shadow-lg p-6 mb-4 text-white'>
+          <div className='flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3'>
+            <div>
+              <h2 className='text-lg font-bold flex items-center gap-2'>
+                <span>✨</span> Smart AI Tutor Match
+              </h2>
+              <p className='text-sm text-indigo-100'>
+                Describe your class, subject, or goals in Bangla or English — AI will rank the best-matching tutors.
+              </p>
+            </div>
+            {aiResults && (
+              <button
+                type='button'
+                onClick={() => {
+                  setAiResults(null)
+                  setAiQuery('')
+                }}
+                className='self-start px-3 py-1.5 text-xs font-semibold bg-white/20 hover:bg-white/30 rounded-lg transition-colors'
+              >
+                Clear AI Match ({aiResults.length})
+              </button>
+            )}
+          </div>
+          <form onSubmit={handleSmartAiSearch} className='flex flex-col sm:flex-row gap-3'>
+            <input
+              type='text'
+              value={aiQuery}
+              onChange={e => setAiQuery(e.target.value)}
+              placeholder='e.g. Need an experienced Class 10 Physics & Math tutor in Dhaka...'
+              className='flex-1 px-4 py-3 rounded-xl bg-white/95 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-sm'
+            />
+            <button
+              type='submit'
+              disabled={isAiSearching}
+              className='px-6 py-3 bg-amber-400 hover:bg-amber-300 text-gray-900 font-bold rounded-xl shadow-md transition-all disabled:opacity-60 flex items-center justify-center gap-2'
+            >
+              {isAiSearching ? (
+                <>
+                  <span className='w-4 h-4 border-2 border-gray-900 border-t-transparent rounded-full animate-spin'></span>
+                  Matching...
+                </>
+              ) : (
+                <>✨ Match with AI</>
+              )}
+            </button>
+          </form>
+        </div>
+
         {/* Filter Section */}
         <div className='bg-white dark:bg-gray-800 rounded-2xl shadow-lg px-8 py-4 mb-4 transform transition-all duration-300 hover:shadow-xl border-t-4 border-blue-500 dark:border-blue-400 dark:shadow-2xl'>
           <h3 className='text-xl font-semibold text-gray-800 dark:text-gray-100 mb-6 flex items-center'>
@@ -256,21 +351,26 @@ export default function TutorsPage () {
             <p className='text-gray-600 dark:text-gray-300 font-medium'>
               Showing{' '}
               <span className='font-bold text-blue-600 dark:text-blue-400'>
-                {filteredTutors.length}
+                {displayedTutors.length}
               </span>{' '}
               of <span className='font-bold'>{tutors.length}</span> tutors
+              {aiResults && (
+                <span className='ml-2 text-xs px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 font-semibold'>
+                  AI Ranked
+                </span>
+              )}
             </p>
           </div>
         </div>
 
         {/* Loading state */}
-        {isLoading ? (
+        {isLoading || isAiSearching ? (
           <LoadingState
             title="Finding Your Tutors"
             message="We're matching you with the perfect tutors for your needs..."
             size="large"
           />
-        ) : filteredTutors.length === 0 ? (
+        ) : displayedTutors.length === 0 ? (
           <div className='bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-12 text-center transform transition-all duration-300 hover:shadow-xl border border-gray-100 dark:border-gray-700'>
             <div className='relative w-24 h-24 mx-auto mb-6'>
               <div className='absolute inset-0 bg-amber-500/10 dark:bg-amber-500/20 rounded-full blur-lg'></div>
@@ -306,12 +406,18 @@ export default function TutorsPage () {
           </div>
         ) : (
           <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8'>
-            {filteredTutors.length > 0 &&
-              filteredTutors.map(tutor => (
+            {displayedTutors.length > 0 &&
+              displayedTutors.map(tutor => (
                 <div
                   key={tutor.id}
-                  className='bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl shadow-lg overflow-hidden transform transition-all duration-300 hover:shadow-2xl hover:translate-y-[-5px] border border-gray-200 dark:border-gray-700'
+                  className='bg-gradient-to-b from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl shadow-lg overflow-hidden transform transition-all duration-300 hover:shadow-2xl hover:translate-y-[-5px] border border-gray-200 dark:border-gray-700 relative'
                 >
+                  {typeof tutor.matchScore === 'number' && (
+                    <div className='bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold px-3 py-1.5 flex items-center justify-between'>
+                      <span>✨ AI Match</span>
+                      <span>{tutor.matchScore}%</span>
+                    </div>
+                  )}
                   <div className='flex flex-col items-center p-6 relative'>
                     <div className='relative mb-4'>
                       <div className='absolute -top-2 -left-2 w-32 h-32 bg-blue-100 dark:bg-blue-800/20 rounded-full opacity-50 blur-md'></div>
@@ -375,6 +481,11 @@ export default function TutorsPage () {
                     </div>
 
                     {/* Action Buttons */}
+                    {tutor.matchReason && (
+                      <p className='text-xs text-center text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 rounded-lg px-2.5 py-2 mb-3 w-full'>
+                        {tutor.matchReason}
+                      </p>
+                    )}
                     <div className='w-full mt-3 grid grid-cols-2 gap-3'>
                       <button
                         onClick={() => router.push(`/profile/${tutor.id}`)}

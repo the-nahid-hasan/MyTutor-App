@@ -149,19 +149,20 @@ export function ipRateLimit(maxRequests: number = 100, windowMs: number = 15 * 6
 // Suspicious activity detection
 export function detectSuspiciousActivity(req: Request, res: Response, next: NextFunction) {
   const suspiciousPatterns = [
-    /(<script|javascript|vbscript)/i,  // XSS attempts
-    /(union|select|insert|delete|drop|create|alter)/i,  // SQL injection
+    /(<script|javascript:|vbscript:)/i,  // XSS attempts
+    /(\bunion\s+(all\s+)?select\b|\bselect\b[\s\S]{1,80}\bfrom\b|\binsert\s+into\b|\bdelete\s+from\b|\bdrop\s+(table|database|schema)\b|\balter\s+table\b)/i,  // SQL injection
     /(\.\.\/|\.\.\\|\/etc\/passwd|\/windows\/system32)/i,  // Path traversal
     /(eval\(|exec\(|system\(|shell_exec)/i,  // Code injection
   ]
   
-  const checkForSuspiciousContent = (obj: any): boolean => {
+  const checkForSuspiciousContent = (obj: any, keyName?: string): boolean => {
+    if (keyName === 'imageBase64') return false
     if (typeof obj === 'string') {
       return suspiciousPatterns.some(pattern => pattern.test(obj))
     } else if (Array.isArray(obj)) {
-      return obj.some(checkForSuspiciousContent)
+      return obj.some(item => checkForSuspiciousContent(item))
     } else if (obj && typeof obj === 'object') {
-      return Object.values(obj).some(checkForSuspiciousContent)
+      return Object.entries(obj).some(([k, v]) => checkForSuspiciousContent(v, k))
     }
     return false
   }

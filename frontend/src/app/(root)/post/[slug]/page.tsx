@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Cookies from 'js-cookie'
 
 import { api } from '@/_lib/api'
+import { aiApi, RecommendedTutor } from '@/_lib/aiApi'
 import { showToast } from '@/utils/toastService'
 import { Post, User, TutorRequest, MeetingData } from '@/types/post'
 import { subjectOptions, classLevels } from '@/lib/subjectAndClass'
@@ -46,6 +47,10 @@ export default function PostPage() {
   const [userData, setUserData] = useState<User>()
   const [comment, setComment] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isDraftingProposal, setIsDraftingProposal] = useState(false)
+  const [recommendedTutors, setRecommendedTutors] = useState<RecommendedTutor[]>([])
+  const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false)
+  const [hasLoadedRecommendations, setHasLoadedRecommendations] = useState(false)
   const [formData, setFormData] = useState<FormData>({
     medium: '',
     selectedClass: '',
@@ -248,6 +253,39 @@ export default function PostPage() {
     }
   }
 
+  const handleDraftProposal = async () => {
+    if (!post) return
+    setIsDraftingProposal(true)
+    try {
+      const data = await aiApi.generateProposal(post.id)
+      setComment(data.proposal)
+      showToast('success', 'AI proposal drafted!')
+    } catch (error) {
+      console.error('AI proposal draft failed:', error)
+      showToast('error', 'Failed to draft proposal with AI')
+    } finally {
+      setIsDraftingProposal(false)
+    }
+  }
+
+  const handleFetchRecommendedTutors = async () => {
+    if (!post) return
+    setIsLoadingRecommendations(true)
+    try {
+      const data = await aiApi.recommendTutors({
+        postId: post.id,
+        limit: 4
+      })
+      setRecommendedTutors(data.recommendations)
+      setHasLoadedRecommendations(true)
+    } catch (error) {
+      console.error('AI tutor recommendation failed:', error)
+      showToast('error', 'Failed to load AI tutor recommendations')
+    } finally {
+      setIsLoadingRecommendations(false)
+    }
+  }
+
   const handleDeleteMeeting = async (postId: string, onSuccess: () => void) => {
     try {
       const confirmDelete = window.confirm(
@@ -442,9 +480,26 @@ export default function PostPage() {
               ✕
             </button>
           </form>
-          <p className='py-4 font-bold text-xl text-gray-800 dark:text-gray-100 mb-2'>
-            Write a Comment
-          </p>
+          <div className='flex items-center justify-between py-4 mb-2'>
+            <p className='font-bold text-xl text-gray-800 dark:text-gray-100'>
+              Write a Comment
+            </p>
+            <button
+              type='button'
+              onClick={handleDraftProposal}
+              disabled={isDraftingProposal}
+              className='px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-sm disabled:opacity-60 flex items-center gap-1.5'
+            >
+              {isDraftingProposal ? (
+                <>
+                  <span className='w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin'></span>
+                  Drafting...
+                </>
+              ) : (
+                <>✨ AI Draft Proposal</>
+              )}
+            </button>
+          </div>
           <textarea
             onChange={e => setComment(e.target.value)}
             value={comment}
@@ -752,6 +807,102 @@ export default function PostPage() {
                       )}
                     </div>
                   ))}
+
+                {/* AI Recommended Tutors for Student Post Owner */}
+                {post.userId == userData?.id && !post.booked && (
+                  <div className='mt-8 p-5 rounded-2xl border border-violet-200 dark:border-violet-800 bg-gradient-to-br from-violet-50/80 via-indigo-50/70 to-blue-50/80 dark:from-violet-950/30 dark:via-slate-800 dark:to-indigo-950/30'>
+                    <div className='flex flex-wrap items-center justify-between gap-3 mb-4'>
+                      <div>
+                        <h3 className='text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2'>
+                          <span>✨</span> AI Recommended Tutors
+                        </h3>
+                        <p className='text-xs text-gray-600 dark:text-gray-400'>
+                          Find top tutors matching your subject, class, and requirements
+                        </p>
+                      </div>
+                      <button
+                        type='button'
+                        onClick={handleFetchRecommendedTutors}
+                        disabled={isLoadingRecommendations}
+                        className='px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-md transition-all disabled:opacity-60 flex items-center gap-2'
+                      >
+                        {isLoadingRecommendations ? (
+                          <>
+                            <span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin'></span>
+                            Matching...
+                          </>
+                        ) : hasLoadedRecommendations ? (
+                          <>↻ Refresh AI Matches</>
+                        ) : (
+                          <>✨ Find Best Tutors</>
+                        )}
+                      </button>
+                    </div>
+
+                    {hasLoadedRecommendations && recommendedTutors.length === 0 && (
+                      <p className='text-sm text-gray-600 dark:text-gray-400'>
+                        No active teacher profiles found to match yet.
+                      </p>
+                    )}
+
+                    {recommendedTutors.length > 0 && (
+                      <div className='grid grid-cols-1 md:grid-cols-2 gap-3'>
+                        {recommendedTutors.map(tutor => (
+                          <div
+                            key={tutor.id}
+                            className='bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm flex flex-col justify-between gap-3'
+                          >
+                            <div className='flex items-start gap-3'>
+                              <div className='w-12 h-12 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-violet-300 dark:ring-violet-700'>
+                                <Image
+                                  src={getProfileImageUrl(tutor.profileImage || '')}
+                                  alt={tutor.name}
+                                  width={48}
+                                  height={48}
+                                  className='object-cover w-full h-full'
+                                />
+                              </div>
+                              <div className='flex-1 min-w-0'>
+                                <div className='flex items-center justify-between gap-2'>
+                                  <Link
+                                    href={`/profile/${tutor.id}`}
+                                    className='font-semibold text-gray-900 dark:text-gray-100 hover:text-violet-600 truncate'
+                                  >
+                                    {tutor.name}
+                                  </Link>
+                                  <span className='text-xs font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 flex-shrink-0'>
+                                    {tutor.matchScore}% Match
+                                  </span>
+                                </div>
+                                <p className='text-xs text-amber-600 dark:text-amber-400 mt-0.5'>
+                                  ★ {tutor.averageRating ? tutor.averageRating.toFixed(1) : '0.0'} ({tutor.totalRatings || 0} reviews)
+                                </p>
+                                <p className='text-xs text-gray-600 dark:text-gray-300 mt-1.5'>
+                                  {tutor.matchReason}
+                                </p>
+                              </div>
+                            </div>
+                            <div className='flex gap-2'>
+                              <Link
+                                href={`/profile/${tutor.id}`}
+                                className='flex-1 text-center px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200'
+                              >
+                                View Profile
+                              </Link>
+                              <button
+                                type='button'
+                                onClick={() => handleChat(tutor.id)}
+                                className='flex-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 hover:bg-sky-700 text-white'
+                              >
+                                Let&apos;s Chat
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -42,8 +42,10 @@ export const logInSchema = z.object({
 
 export const emailVerificationSchema = z.object({
   otpCode: z.string()
-    .length(6, 'Verification code must be exactly 6 digits')
-    .regex(/^\d{6}$/, 'Verification code must contain only numbers')
+    .trim()
+    .length(4, 'Verification code must be exactly 4 digits')
+    .regex(/^\d{4}$/, 'Verification code must contain only numbers'),
+  userId: z.string().optional(),
 })
 
 export const forgotPasswordSchema = z.object({
@@ -53,6 +55,11 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   password: passwordSchema,
+})
+
+export const googleAuthSchema = z.object({
+  token: z.string().min(1, 'Google token is required'),
+  role: roleSchema,
 })
 
 export const changePasswordSchema = z.object({
@@ -81,4 +88,4 @@ export const profileUpdateSchema = z.object({
 // Export the email schema for backward compatibility
 export const emailSchema = z.object({
   email: emailValidationSchema,
-});
+})

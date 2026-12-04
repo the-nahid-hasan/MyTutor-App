@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/context/ThemeProvider'
 import { AuthProvider } from '@/context/AuthProvider'
 import { Metadata } from 'next'
 import { pageMetadata } from '@/app/metadata'
+import AIChatbot from '@/components/ai/AIChatbot'
 
 export const metadata: Metadata = pageMetadata.landingPage
 
@@ -17,11 +18,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en' suppressHydrationWarning>
-      <body className='min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-green-50 dark:from-gray-900 dark:via-slate-800 dark:to-neutral-900 dark:text-white'>
+      <body
+        suppressHydrationWarning
+        className='min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-green-50 dark:from-gray-900 dark:via-slate-800 dark:to-neutral-900 dark:text-white'
+      >
         <ThemeProvider>
           <AuthProvider>
-            <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}>
+            <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ''}>
           {children}
+          <AIChatbot />
             </GoogleOAuthProvider>
             {/* <AuthDebug /> */}
             <ToastContainer

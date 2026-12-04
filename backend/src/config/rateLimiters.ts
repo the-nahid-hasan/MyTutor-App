@@ -56,3 +56,17 @@ export const signupLimiter = rateLimit({
   legacyHeaders: false,
   statusCode: 429, // Too Many Requests
 });
+
+// AI endpoints rate limiter
+export const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 60, // 60 AI requests per 15 minutes per IP
+  message: {
+    success: false,
+    error: 'Too many AI requests, please wait a few minutes and try again.',
+    retryAfter: '15 minutes'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  statusCode: 429,
+});

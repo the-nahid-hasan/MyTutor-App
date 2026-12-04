@@ -33,10 +33,6 @@ api.interceptors.response.use(
     return response
   },
   (error) => {
-    if (error.response?.status === 401) {
-      // Handle unauthorized access
-      window.location.href = '/home'
-    }
     console.error('API Error:', error.response?.data || error.message)
     return Promise.reject(error)
   }

@@ -9,6 +9,8 @@ interface ChatInputProps {
   inputRef: RefObject<HTMLInputElement | null>
   fileInputRef: RefObject<HTMLInputElement | null>
   isUploading?: boolean
+  onSuggestReply?: () => void
+  isSuggestingReply?: boolean
 }
 
 export const ChatInput = ({
@@ -19,7 +21,9 @@ export const ChatInput = ({
   onImageUpload,
   inputRef,
   fileInputRef,
-  isUploading = false
+  isUploading = false,
+  onSuggestReply,
+  isSuggestingReply = false
 }: ChatInputProps) => {
   const handleImageClick = () => {
     fileInputRef.current?.click()
@@ -58,6 +62,18 @@ export const ChatInput = ({
           className='flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50'
         />
         
+        {onSuggestReply && (
+          <button
+            type='button'
+            onClick={onSuggestReply}
+            disabled={isUploading || isSuggestingReply}
+            title='Draft reply with AI'
+            className='px-3 py-2 bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 dark:hover:bg-violet-800/50 text-violet-700 dark:text-violet-300 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap'
+          >
+            {isSuggestingReply ? 'Drafting...' : '✨ AI Reply'}
+          </button>
+        )}
+
         <button
           onClick={onSend}
           disabled={!inputValue.trim() || isUploading}

@@ -60,3 +60,7 @@ export const ALLOWED_FILE_TYPES = process.env.ALLOWED_FILE_TYPES?.split(',') || 
 // Logging
 export const LOG_LEVEL = process.env.LOG_LEVEL || 'info'
 export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || './logs'
+
+// AI Configuration (Google Gemini)
+export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || ''
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash'

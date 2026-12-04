@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Shield, AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '@/_lib/api'
+import { useAuth } from '@/context/AuthProvider'
 
 export default function AdminLogin () {
   const [formData, setFormData] = useState({
@@ -16,6 +17,7 @@ export default function AdminLogin () {
   const [error, setError] = useState('')
 
   const router = useRouter()
+  const { refreshAuth } = useAuth()
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -35,13 +37,16 @@ export default function AdminLogin () {
       const response = await api.post('/admin/login', formData)
 
       if (response.status === 200) {
+        await refreshAuth()
         toast.success('Admin login successful!')
         router.push('/dashboard')
       } else {
         toast.error('Login failed. Please check your credentials.')
       }
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Login failed'
+    } catch (err: any) {
+      const errorMessage =
+        err?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Login failed')
       setError(errorMessage)
       toast.error(errorMessage)
     } finally {

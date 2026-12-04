@@ -7,6 +7,8 @@ import { useRef, useEffect } from 'react'
 import { getUserData } from '@/utils/cookiesUserData'
 import { useState } from 'react'
 import { User } from '@/types/post'
+import { aiApi } from '@/_lib/aiApi'
+import { showToast } from '@/utils/toastService'
 
 export default function MessagePage() {
   const chatEndRef = useRef<HTMLDivElement | null>(null)
@@ -14,11 +16,15 @@ export default function MessagePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const messageContainerRef = useRef<HTMLDivElement | null>(null)
   const [user, setUser] = useState<User | null>(null)
+  const [aiSummary, setAiSummary] = useState<string | null>(null)
+  const [isSummarizing, setIsSummarizing] = useState(false)
+  const [isSuggestingReply, setIsSuggestingReply] = useState(false)
 
   const {
     conversations,
     messages,
     inputValue,
+    setInputValue,
     currentConversation,
     isTyping,
     isLoading,
@@ -45,6 +51,39 @@ export default function MessagePage() {
   useEffect(() => {
     setUser(getUserData())
   }, [])
+
+  useEffect(() => {
+    setAiSummary(null)
+  }, [currentConversation])
+
+  const handleSummarizeChat = async () => {
+    if (!currentConversation) return
+    setIsSummarizing(true)
+    try {
+      const res = await aiApi.summarizeChat(currentConversation)
+      setAiSummary(res.summary)
+    } catch (err) {
+      console.error('AI summary error:', err)
+      showToast('error', 'Failed to summarize chat')
+    } finally {
+      setIsSummarizing(false)
+    }
+  }
+
+  const handleSuggestReply = async () => {
+    if (!currentConversation) return
+    setIsSuggestingReply(true)
+    try {
+      const res = await aiApi.suggestChatReply(currentConversation)
+      setInputValue(res.suggestion)
+      inputRef.current?.focus()
+    } catch (err) {
+      console.error('AI suggest reply error:', err)
+      showToast('error', 'Failed to suggest reply')
+    } finally {
+      setIsSuggestingReply(false)
+    }
+  }
 
   return (
     <div className='min-h-screen'>
@@ -90,6 +129,10 @@ export default function MessagePage() {
               getCurrentConversationImage={getCurrentConversationImage}
               getCurrentConversationUserId={getCurrentConversationUserId}
               isUserOnline={isUserOnline}
+              onSummarizeChat={handleSummarizeChat}
+              isSummarizing={isSummarizing}
+              aiSummary={aiSummary}
+              onDismissSummary={() => setAiSummary(null)}
             />
 
             {currentConversation && (
@@ -102,6 +145,8 @@ export default function MessagePage() {
                 isUploading={isUploading}
                 inputRef={inputRef}
                 fileInputRef={fileInputRef}
+                onSuggestReply={handleSuggestReply}
+                isSuggestingReply={isSuggestingReply}
               />
             )}
           </div>

@@ -98,9 +98,38 @@ interface DashboardAnalytics {
   }>
 }
 
+interface AdminNotificationItem {
+  id: string
+  type: string
+  message: string
+  isRead: boolean
+  createdAt: string
+}
+
 export default function AdminDashboard() {
   const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
+  const [notifications, setNotifications] = useState<AdminNotificationItem[]>([])
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get<{ notifications: AdminNotificationItem[] }>('/ai/admin-notifications')
+      if (Array.isArray(res.data?.notifications)) {
+        setNotifications(res.data.notifications)
+      }
+    } catch {
+      // Ignore if endpoint unavailable or non-admin
+    }
+  }
+
+  const markNotificationAsRead = async (id: string) => {
+    try {
+      await api.patch(`/ai/admin-notifications/${id}/read`)
+      setNotifications(prev => prev.map(n => (n.id === id ? { ...n, isRead: true } : n)))
+    } catch {
+      toast.error('Failed to mark notification as read')
+    }
+  }
 
 
 
@@ -140,6 +169,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchAnalytics()
+    fetchNotifications()
   }, [])
 
   console.log(analytics)
@@ -665,6 +695,59 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
         
+        {/* AI Chatbot Support Notifications */}
+        <Card className="group mb-8 shadow-lg border border-violet-300 bg-white rounded-2xl overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-violet-200 pb-4">
+            <CardTitle className="text-xl font-bold text-slate-800">
+              <div className="flex items-center">
+                <div className="p-3 rounded-xl bg-violet-600 mr-3 shadow-lg">
+                  <Sparkles className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-violet-700">AI Chatbot Support Notifications</h3>
+                  <p className="text-sm text-slate-600">Messages escalated to Admin via the AI Chatbot</p>
+                </div>
+              </div>
+            </CardTitle>
+            <Badge className="bg-violet-100 text-violet-800 border-violet-300">
+              {notifications.filter(n => !n.isRead).length} Unread
+            </Badge>
+          </CardHeader>
+          <CardContent className="p-6">
+            {notifications.length === 0 ? (
+              <p className="text-sm text-slate-500">No chatbot support inquiries yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {notifications.slice(0, 8).map((item) => (
+                  <div
+                    key={item.id}
+                    className={`p-4 rounded-xl border flex items-start justify-between gap-4 ${
+                      item.isRead
+                        ? 'bg-slate-50 border-slate-200 text-slate-600'
+                        : 'bg-violet-50 border-violet-300 text-slate-900'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">{item.message}</p>
+                      <p className="text-xs text-slate-500">{formatDate(item.createdAt)}</p>
+                    </div>
+                    {!item.isRead && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => markNotificationAsRead(item.id)}
+                        className="shrink-0 text-xs"
+                      >
+                        Mark Read
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Enhanced Recent Activity with Modern Design */}
         <Card className="group mb-8 shadow-lg border border-indigo-300 bg-white hover:bg-indigo-50 transition-all duration-300 hover:-translate-y-1 rounded-2xl overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between border-b border-indigo-200 pb-6">

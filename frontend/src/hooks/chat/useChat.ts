@@ -583,6 +583,7 @@ export const useChat = () => {
     conversations,
     messages,
     inputValue,
+    setInputValue,
     currentConversation,
     isTyping,
     isLoading,
